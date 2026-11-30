@@ -38,6 +38,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Prepare desktop assets
+        run: npm run desktop:prepare
+
       - name: Run tests
         run: node --test test/appearance.test.js test/attachments.test.js test/attachment-stream.test.js test/discord-import.test.js test/stickers.test.js test/voice.test.js test/game-detect.test.js test/minigames.test.js test/gifs.test.js test/identity.test.js test/layout.test.js test/reconnect.test.js test/legal.test.js test/mini-apps.test.js test/message-actions.test.js test/official-server.test.js test/boot.test.js test/discord-parity.test.js test/connection-mode.test.js
 
