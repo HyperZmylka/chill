@@ -31,6 +31,8 @@
 
   app.app = app.app || {};
   app.app.version = () => call('chill_version');
+  app.app.connectionMode = () => call('chill_connection_mode');
+  app.app.setConnectionMode = (mode) => call('chill_set_connection_mode', { mode: String(mode) });
   app.app.autostartGet = () => call('chill_autostart_get');
   app.app.autostartSet = (enabled) => call('chill_autostart_set', { enabled: Boolean(enabled) });
   app.app.openExternal = (url) => call('chill_open_external', { url: String(url) });

@@ -34,6 +34,16 @@ Spokojny komunikator desktopowy (Rust + Tauri) z własną identyfikacją wizualn
 - **Tray i autostart** — Chill zostaje w zasobniku i może startować z Windows.
 - **Aktualizacje** — sprawdzanie GitHub Releases i automatyczne pobranie oraz uruchomienie instalatora, bez pytania o zgodę.
 
+## Nowości (4.21.0)
+
+Wersja 4.21.0 łączy aplikację desktopową ze stroną publiczną, żeby wszyscy widzieli się nawzajem:
+
+- **Chill Online** — nowy tryb aplikacji ładuje `https://chill-pl.alwaysdata.net` bezpośrednio, więc konto, serwery i lista obecnych są wspólne z wersją przeglądarkową.
+- **Bezpieczne przełączanie** — tryb można zmienić w Ustawieniach → Aplikacja → Połączenie albo z menu tray; aplikacja uruchamia się ponownie.
+- **Lokalne dane zostają** — dotychczasowe konta, serwery i historia w `%APPDATA%\Chill` nie są usuwane; istniejące instalacje zachowują tryb lokalny, dopóki użytkownik sam go nie zmieni.
+- **Nowe instalacje od razu online** — świeża instalacja bez lokalnych kont startuje w Chill Online i widzi osoby z przeglądarki.
+- **Zaproszenia działają w obu trybach** — link `chill://...` jest w trybie online zamieniany na zaproszenie publicznej strony.
+
 ## Nowości (4.20.0)
 
 Wersja 4.20.0 uzupełnia serwery o funkcje znane z Discorda, ale z prostszym działaniem i bez zewnętrznych usług:

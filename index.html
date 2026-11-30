@@ -1223,6 +1223,15 @@
           <h2 data-i18n="Aplikacja">Aplikacja</h2>
           <p class="settings-lead" data-i18n="Ustawienia systemowe i aktualizacje.">Ustawienia systemowe i aktualizacje.</p>
 
+          <div class="setting-block connection-block" id="connectionModeBlock" hidden>
+            <div>
+              <span class="setting-label" data-i18n="Połączenie">Połączenie</span>
+              <p class="settings-note" id="connectionModeNote"></p>
+            </div>
+            <button type="button" class="btn-secondary" id="connectionModeBtn"></button>
+          </div>
+          <div class="divider" id="connectionModeDivider" hidden></div>
+
           <label class="switch-row">
             <span>
               <strong data-i18n="Uruchamiaj z Windows">Uruchamiaj z Windows</strong>
@@ -1274,6 +1283,21 @@
             <button type="button" class="btn-secondary danger" id="logoutBtn" data-i18n="Wyloguj się">Wyloguj się</button>
           </div>
         </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tryb połączenia -->
+  <div class="modal" id="connectionModeOverlay" hidden>
+    <div class="modal-card connection-card">
+      <button type="button" class="icon-btn modal-close" id="closeConnectionMode" aria-label="Zamknij" data-i18n-aria-label="Zamknij">✕</button>
+      <div class="server-modal-head">
+        <h2 data-i18n="Chill Online">Chill Online</h2>
+        <p data-i18n="W przeglądarce i w aplikacji możesz teraz używać tego samego konta, serwerów i listy obecnych. Lokalne konta i serwery zostaną na tym komputerze.">W przeglądarce i w aplikacji możesz teraz używać tego samego konta, serwerów i listy obecnych. Lokalne konta i serwery zostaną na tym komputerze.</p>
+      </div>
+      <div class="settings-actions">
+        <button type="button" class="btn-primary" id="connectionModeOnlineBtn" data-i18n="Włącz Chill Online">Włącz Chill Online</button>
+        <button type="button" class="btn-secondary" id="connectionModeLocalBtn" data-i18n="Nie teraz">Nie teraz</button>
       </div>
     </div>
   </div>

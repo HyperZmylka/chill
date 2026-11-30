@@ -1,6 +1,8 @@
 fn main() {
     static COMMANDS: &[&str] = &[
         "chill_version",
+        "chill_connection_mode",
+        "chill_set_connection_mode",
         "chill_autostart_get",
         "chill_autostart_set",
         "chill_open_external",

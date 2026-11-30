@@ -2,6 +2,7 @@
 
 mod commands;
 mod games;
+mod mode;
 mod server;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,15 +30,25 @@ fn deliver_invite(app: &tauri::AppHandle, raw: &str) {
     if url.scheme() != "chill" || url.host_str().unwrap_or("").is_empty() {
         return;
     }
-    commands::set_pending_invite(raw);
+    let target = if mode::current() == mode::ConnectionMode::Online {
+        mode::remote_invite_url(raw).unwrap_or_else(|| raw.to_string())
+    } else {
+        raw.to_string()
+    };
+    commands::set_pending_invite(&target);
     show_main(app);
-    let _ = app.emit("chill://invite", raw.to_string());
+    let _ = app.emit("chill://invite", target);
 }
 
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Otwórz Chill", true, None::<&str>)?;
+    let switch_label = match mode::current() {
+        mode::ConnectionMode::Online => "Przełącz na tryb lokalny",
+        mode::ConnectionMode::Local => "Połącz z Chill Online",
+    };
+    let switch = MenuItem::with_id(app, "switch-mode", switch_label, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Zakończ Chill", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &switch, &quit])?;
 
     let mut builder = TrayIconBuilder::with_id("chill")
         .menu(&menu)
@@ -45,6 +56,15 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         .tooltip("Chill")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => show_main(app),
+            "switch-mode" => {
+                let target = match mode::current() {
+                    mode::ConnectionMode::Online => mode::ConnectionMode::Local,
+                    mode::ConnectionMode::Local => mode::ConnectionMode::Online,
+                };
+                if mode::save(target).is_ok() {
+                    app.request_restart();
+                }
+            }
             "quit" => {
                 QUITTING.store(true, Ordering::SeqCst);
                 app.exit(0);
@@ -101,6 +121,8 @@ fn main() {
             commands::chill_update_install,
             commands::chill_activity_ask,
             commands::chill_take_pending_invite,
+            commands::chill_connection_mode,
+            commands::chill_set_connection_mode,
         ])
         .setup(|app| {
             setup_tray(app)?;
@@ -118,7 +140,14 @@ fn main() {
                     deliver_invite(app.handle(), url.as_str());
                 }
             }
-            server::start(app.handle().clone())?;
+            if mode::current() == mode::ConnectionMode::Online {
+                let url = mode::remote_url();
+                if let Err(error) = server::create_window(app.handle(), &url) {
+                    eprintln!("[chill] Nie udało się otworzyć okna: {error}");
+                }
+            } else {
+                server::start(app.handle().clone())?;
+            }
             games::start(app.handle().clone());
             Ok(())
         })

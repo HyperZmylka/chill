@@ -4,13 +4,20 @@
   "description": "Chill desktop window and local UI",
   "windows": ["main"],
   "remote": {
-    "urls": ["http://127.0.0.1:*", "http://localhost:*"]
+    "urls": [
+      "http://127.0.0.1:*",
+      "http://localhost:*",
+      "https://chill-pl.alwaysdata.net",
+      "https://chill-pl.alwaysdata.net/*"
+    ]
   },
   "permissions": [
     "core:default",
     "autostart:default",
     "notification:default",
     "allow-chill-version",
+    "allow-chill-connection-mode",
+    "allow-chill-set-connection-mode",
     "allow-chill-autostart-get",
     "allow-chill-autostart-set",
     "allow-chill-open-external",

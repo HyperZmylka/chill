@@ -27,6 +27,24 @@ pub fn chill_version() -> String {
     VERSION.to_string()
 }
 
+#[tauri::command]
+pub fn chill_connection_mode() -> String {
+    crate::mode::current().as_str().to_string()
+}
+
+#[tauri::command]
+pub fn chill_set_connection_mode(app: AppHandle, mode: String) -> Result<(), String> {
+    let target = crate::mode::ConnectionMode::parse(&mode)
+        .ok_or_else(|| "Nieznany tryb połączenia.".to_string())?;
+    crate::mode::save(target)?;
+    // Najpierw odpowiadamy interfejsowi, dopiero potem restartujemy proces.
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        app.request_restart();
+    });
+    Ok(())
+}
+
 pub fn set_pending_invite(url: &str) {
     if let Ok(mut pending) = PENDING_INVITE.lock() {
         *pending = Some(url.to_string());

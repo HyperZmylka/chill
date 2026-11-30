@@ -8,7 +8,10 @@ const APPEARANCE = window.CHILL_APPEARANCE;
 const CHAT_BASE = CHILL.chatUrl || `http://127.0.0.1:${CHILL.chatPort || 47830}`;
 const WS_URL = `${CHAT_BASE.replace(/^http/, 'ws')}/chat`;
 function localChatAddress() {
-  if (CHILL.web && location.host) return location.host;
+  // W trybie online interfejs jest serwowany przez zdalny serwer, więc adres
+  // zaproszeń musi wskazywać ten sam host co strona. Lokalnie to nadal
+  // 127.0.0.1:47830, bo UI i czat dzielą jeden serwer.
+  if (location.host) return location.host;
   return `127.0.0.1:${CHILL.chatPort || 47830}`;
 }
 const $ = (id) => document.getElementById(id);
@@ -670,6 +673,21 @@ const I18N_EN = {
   'Wersja Chill': 'Chill version',
   'Sprawdź aktualizacje': 'Check for updates',
   'Konta i historia są przechowywane lokalnie w folderze danych aplikacji. Odinstalowanie Chill usuwa także te dane.': 'Accounts and history are stored locally in the app data folder. Uninstalling Chill also removes this data.',
+  'Połączenie': 'Connection',
+  'Tryb lokalny': 'Local mode',
+  'Chill Online — wspólne konto, serwery i obecność z wersją przeglądarkową.': 'Chill Online — shared account, servers and presence with the browser version.',
+  'Tryb lokalny — widzisz tylko osoby połączone z tym komputerem. Przełącz na Chill Online, aby czatować ze wszystkimi z przeglądarki.': 'Local mode — you only see people connected to this computer. Switch to Chill Online to chat with everyone from the browser.',
+  'Przełącz na tryb lokalny': 'Switch to local mode',
+  'Połącz z Chill Online': 'Connect to Chill Online',
+  'Zostań w trybie lokalnym': 'Stay in local mode',
+  'W przeglądarce i w aplikacji możesz teraz używać tego samego konta, serwerów i listy obecnych. Lokalne konta i serwery zostaną na tym komputerze.': 'You can now use the same account, servers and presence list in the browser and in the app. Local accounts and servers will stay on this computer.',
+  'Przełączyć na Chill Online? Aplikacja uruchomi się ponownie i zalogujesz się kontem z przeglądarki. Lokalne konta i serwery zostaną na tym komputerze.': 'Switch to Chill Online? The app will restart and you will sign in with your browser account. Local accounts and servers will stay on this computer.',
+  'Przełączyć na tryb lokalny? Aplikacja uruchomi się ponownie i wróci do serwerów hostowanych na tym komputerze.': 'Switch to local mode? The app will restart and return to servers hosted on this computer.',
+  'Restartuję Chill…': 'Restarting Chill…',
+  'Nie udało się przełączyć trybu połączenia.': 'Could not switch the connection mode.',
+  'Tryb lokalny: widzisz tylko osoby z tego komputera.': 'Local mode: you only see people from this computer.',
+  'Włącz Chill Online': 'Enable Chill Online',
+  'Nie teraz': 'Not now',
 
   // Odebrane (inbox)
   'Odebrane': 'Inbox',
@@ -2003,6 +2021,11 @@ function enterApp(user) {
   loadAppInfo();
   if (CHILL.chat?.askActivity) CHILL.chat.askActivity();
   setTimeout(showLegalNoticeIfNeeded, 700);
+  setTimeout(() => {
+    const legal = $('legalNotice');
+    if (legal && !legal.hidden) setTimeout(() => { void maybeShowLocalModePrompt(); }, 4000);
+    else void maybeShowLocalModePrompt();
+  }, 1600);
   setTimeout(() => $('messageInput').focus(), 120);
 }
 
@@ -14378,6 +14401,69 @@ function foldGifText(value) {
 // ============================================================
 // USTAWIENIA
 // ============================================================
+function closeConnectionModePrompt(dismiss = true) {
+  const overlay = $('connectionModeOverlay');
+  if (overlay) overlay.hidden = true;
+  if (dismiss) {
+    try { localStorage.setItem('chill.localModePrompt', 'dismissed'); } catch { /* ignore */ }
+  }
+}
+
+async function switchConnectionMode(target, { confirm = true } = {}) {
+  if (CHILL.platform !== 'tauri' || typeof CHILL.app?.setConnectionMode !== 'function') return;
+  const online = target === 'online';
+  if (confirm) {
+    const message = online
+      ? t('Przełączyć na Chill Online? Aplikacja uruchomi się ponownie i zalogujesz się kontem z przeglądarki. Lokalne konta i serwery zostaną na tym komputerze.')
+      : t('Przełączyć na tryb lokalny? Aplikacja uruchomi się ponownie i wróci do serwerów hostowanych na tym komputerze.');
+    if (!window.confirm(message)) return;
+  }
+  try {
+    await CHILL.app.setConnectionMode(target);
+    toast(t('Restartuję Chill…'));
+  } catch {
+    toast(t('Nie udało się przełączyć trybu połączenia.'));
+  }
+}
+
+async function loadConnectionMode() {
+  const block = $('connectionModeBlock');
+  const divider = $('connectionModeDivider');
+  if (!block || !divider) return;
+  if (CHILL.platform !== 'tauri' || typeof CHILL.app?.connectionMode !== 'function') {
+    block.hidden = true;
+    divider.hidden = true;
+    return;
+  }
+  try {
+    const mode = await CHILL.app.connectionMode();
+    const online = mode === 'online';
+    block.hidden = false;
+    divider.hidden = false;
+    $('connectionModeNote').textContent = online
+      ? t('Chill Online — wspólne konto, serwery i obecność z wersją przeglądarkową.')
+      : t('Tryb lokalny — widzisz tylko osoby połączone z tym komputerem. Przełącz na Chill Online, aby czatować ze wszystkimi z przeglądarki.');
+    const button = $('connectionModeBtn');
+    button.textContent = online ? t('Przełącz na tryb lokalny') : t('Połącz z Chill Online');
+    button.dataset.mode = online ? 'local' : 'online';
+  } catch {
+    block.hidden = true;
+    divider.hidden = true;
+  }
+}
+
+async function maybeShowLocalModePrompt() {
+  if (CHILL.platform !== 'tauri' || typeof CHILL.app?.connectionMode !== 'function') return;
+  if (!currentUser) return;
+  const overlay = $('connectionModeOverlay');
+  if (!overlay || !overlay.hidden) return;
+  try {
+    if (await CHILL.app.connectionMode() !== 'local') return;
+    if (localStorage.getItem('chill.localModePrompt') === 'dismissed') return;
+    overlay.hidden = false;
+  } catch { /* tryb lokalny jest opcjonalny */ }
+}
+
 function bindSettings() {
   const overlay = $('settingsOverlay');
   $('settingsBtn').addEventListener('click', () => openSettings('profile'));
@@ -14686,6 +14772,19 @@ function bindSettings() {
   $('legalGotIt')?.addEventListener('click', dismissLegalNotice);
   $('openTermsBtn')?.addEventListener('click', () => openLegalDocument('terms'));
   $('openPrivacyBtn')?.addEventListener('click', () => openLegalDocument('privacy'));
+
+  $('connectionModeBtn')?.addEventListener('click', () => {
+    void switchConnectionMode($('connectionModeBtn').dataset.mode || 'online');
+  });
+  $('connectionModeOnlineBtn')?.addEventListener('click', () => {
+    closeConnectionModePrompt(false);
+    void switchConnectionMode('online', { confirm: false });
+  });
+  $('connectionModeLocalBtn')?.addEventListener('click', () => closeConnectionModePrompt(true));
+  $('closeConnectionMode')?.addEventListener('click', () => closeConnectionModePrompt(true));
+  $('connectionModeOverlay')?.addEventListener('click', (event) => {
+    if (event.target === $('connectionModeOverlay')) closeConnectionModePrompt(true);
+  });
 }
 
 function openSettings(tab = 'profile') {
@@ -14714,6 +14813,7 @@ function openSettings(tab = 'profile') {
   $('updateStatus').textContent = '';
   refreshAudioDevices();
   loadAutostart();
+  void loadConnectionMode();
 }
 
 function closeSettings() {

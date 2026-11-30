@@ -10,7 +10,7 @@ const DEFAULT_PORT: u16 = 47830;
 const PORT_ATTEMPTS: u16 = 10;
 
 pub fn start(app: AppHandle) -> anyhow::Result<()> {
-    let data_dir = data_dir();
+    let data_dir = crate::mode::data_dir();
     let web_root = web_root(&app)?;
     let base_port = std::env::var("CHILL_PORT")
         .ok()
@@ -76,7 +76,7 @@ pub fn start(app: AppHandle) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn create_window(app: &AppHandle, url: &str) -> anyhow::Result<()> {
+pub(crate) fn create_window(app: &AppHandle, url: &str) -> anyhow::Result<()> {
     let parsed = url::Url::parse(url)?;
     let hidden = std::env::args().any(|arg| arg == "--hidden");
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(parsed))
@@ -92,18 +92,6 @@ fn create_window(app: &AppHandle, url: &str) -> anyhow::Result<()> {
         window.show()?;
     }
     Ok(())
-}
-
-fn data_dir() -> PathBuf {
-    if let Ok(value) = std::env::var("CHILL_DATA_DIR") {
-        if !value.trim().is_empty() {
-            return PathBuf::from(value);
-        }
-    }
-    if let Ok(appdata) = std::env::var("APPDATA") {
-        return PathBuf::from(appdata).join("Chill");
-    }
-    PathBuf::from("chill-data")
 }
 
 fn web_root(app: &AppHandle) -> anyhow::Result<PathBuf> {
