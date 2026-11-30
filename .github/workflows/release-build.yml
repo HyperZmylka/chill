@@ -45,7 +45,7 @@ jobs:
         run: cargo test -p chill-server --manifest-path rust/Cargo.toml
 
       - name: Run desktop mode tests
-        run: cargo test -p chill-desktop mode:: --manifest-path rust/Cargo.toml
+        run: "cargo test -p chill-desktop mode:: --manifest-path rust/Cargo.toml"
 
       - name: Build Tauri installer
         run: npm run desktop:build
