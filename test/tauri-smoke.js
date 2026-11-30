@@ -230,6 +230,7 @@ const appProcess = spawn(BIN, [], {
   env: {
     ...process.env,
     CHILL_DATA_DIR: DATA,
+    CHILL_CONNECTION_MODE: 'local',
     CHILL_DISABLE_SINGLE_INSTANCE: '1',
     CHILL_PORT: String(PORT),
     CHILL_WEB_ROOT: WEB_ROOT,

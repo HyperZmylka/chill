@@ -121,6 +121,7 @@ const appProcess = spawn(BIN, [], {
   env: {
     ...process.env,
     CHILL_DATA_DIR: DATA,
+    CHILL_CONNECTION_MODE: 'local',
     CHILL_PORT: String(PORT),
     CHILL_WEB_ROOT: WEB_ROOT,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${DEBUG_PORT} --disable-features=msWebOOUI,msPdfOOUI`,
