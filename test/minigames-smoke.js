@@ -203,10 +203,15 @@ let cdp = null;
     await waitEval("getComputedStyle(document.getElementById('loginScreen')).display === 'none' && typeof myId === 'string' && myId.length > 0", 25_000, 'registration');
     check('rejestracja w aplikacji Tauri działa', true);
 
-    const opened = await evaluate(`(() => {
+    await evaluate(`(() => {
       miniGamesInstalled = ['last-circle'];
       saveMiniGamesInstalled();
       selectMiniGames();
+      return true;
+    })()`);
+    // minigames.js jest doczytywany leniwie po wejściu w sekcję Mini Gierki.
+    await waitEval("Boolean(window.CHILL_MINIGAMES?.catalog && document.querySelector('.minigames-grid'))", 15_000, 'minigames loaded');
+    const opened = await evaluate(`(() => {
       launchMiniGame('last-circle');
       const overlay = document.getElementById('minigameOverlay');
       const splash = document.getElementById('minigameSplash');
@@ -253,6 +258,11 @@ let cdp = null;
       cancelAnimationFrame(session.raf);
       session.running = true;
       session.paused = false;
+      // Boty strzelają losowo, więc wynik walki bywa różny. Podnosimy HP
+      // gracza, żeby test sprawdzał symulację (strefę, boty, sterowanie),
+      // a nie przypadkowe trafienie botów.
+      session.player.hp = 100000;
+      session.player.armor = 100000;
       const realRaf = window.requestAnimationFrame;
       window.requestAnimationFrame = () => 0;
       const realDraw = session.draw;

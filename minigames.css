@@ -370,6 +370,31 @@
 }
 .mini-hub-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+.mini-hub-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+  min-height: 240px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.mini-hub-loading p { margin: 0; }
+.mini-hub-spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-top-color: var(--accent);
+  animation: miniHubSpin 0.8s linear infinite;
+}
+@keyframes miniHubSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .mini-hub-spinner { animation-duration: 2.4s; }
+}
+
 .mini-apps-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));

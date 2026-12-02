@@ -854,6 +854,8 @@ let cdp = null;
 
     await evaluate("document.getElementById('miniGamesBtn').click()");
     await waitEval("!!document.querySelector('.mini-hub-tabs')", 8_000, 'mini hub');
+    // Katalog gier jest doczytywany leniwie po otwarciu zakładki Mini.
+    await waitEval("document.querySelectorAll('.minigame-card').length === 2", 15_000, 'minigames cards');
     const miniHub = await evaluate(`(() => {
       const nav = document.getElementById('miniGamesBtn');
       return {

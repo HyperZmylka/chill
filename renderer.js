@@ -177,6 +177,7 @@ let screenSharePicker = { sources: [], tab: 'screen', loading: false, busy: fals
 const liveVoiceSpeaking = new Map();
 let current = { kind: 'home' };
 let miniGamesInstalled = [];
+let miniGamesLoading = null;
 const miniGameDownloads = new Map();
 let miniGameSession = null;
 let miniGameCurrent = null;
@@ -389,6 +390,8 @@ const I18N_EN = {
   'Brak połączenia z KLIPY — pokazujemy lokalne GIF-y.': 'No connection to KLIPY — showing local GIFs.',
   'Nie udało się pobrać kolejnych GIF-ów.': 'Could not load more GIFs.',
   'Ładowanie GIF-ów…': 'Loading GIFs…',
+  'Ładowanie Mini Gierek…': 'Loading Mini Games…',
+  'Nie udało się wczytać Mini Gierek. Spróbuj ponownie.': 'Could not load Mini Games. Try again.',
   'Przewiń, aby załadować więcej': 'Scroll to load more',
   'Naklejki': 'Stickers',
   'Naklejka': 'Sticker',
@@ -13170,7 +13173,7 @@ function renderMiniGamesSection(hub) {
 }
 
 function miniGameCatalog() {
-  return Array.isArray(CHILL_MINIGAMES?.catalog) ? CHILL_MINIGAMES.catalog : [];
+  return Array.isArray(window.CHILL_MINIGAMES?.catalog) ? window.CHILL_MINIGAMES.catalog : [];
 }
 
 function miniGameById(id) {
@@ -13194,12 +13197,48 @@ function miniGamesStorageKey() {
 }
 
 function loadMiniGamesInstalled() {
+  // Przed wczytaniem minigames.js nie ruszamy zapisanej listy — inaczej
+  // pierwszy start czyściłby zainstalowane gry z localStorage.
+  if (!window.CHILL_MINIGAMES) {
+    updateMiniGamesBadge();
+    return;
+  }
   try {
-    miniGamesInstalled = CHILL_MINIGAMES?.normalizeInstalled(localStorage.getItem(miniGamesStorageKey())) || [];
+    miniGamesInstalled = window.CHILL_MINIGAMES.normalizeInstalled(localStorage.getItem(miniGamesStorageKey())) || [];
   } catch {
     miniGamesInstalled = [];
   }
   updateMiniGamesBadge();
+}
+
+// minigames.js ma ponad 120 KB i jest potrzebny tylko w sekcji Mini Gierki.
+// Doczytujemy go leniwie, żeby zwykły czat startował lżej i zużywał mniej RAM.
+function ensureMiniGamesLoaded() {
+  if (window.CHILL_MINIGAMES) return Promise.resolve(window.CHILL_MINIGAMES);
+  if (miniGamesLoading) return miniGamesLoading;
+  miniGamesLoading = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'minigames.js';
+    script.async = true;
+    script.addEventListener('load', () => {
+      if (!window.CHILL_MINIGAMES) {
+        miniGamesLoading = null;
+        script.remove();
+        reject(new Error('minigames.js nie zainicjalizował katalogu'));
+        return;
+      }
+      loadMiniGamesInstalled();
+      updateMiniGamesBadge();
+      resolve(window.CHILL_MINIGAMES);
+    }, { once: true });
+    script.addEventListener('error', () => {
+      miniGamesLoading = null;
+      script.remove();
+      reject(new Error('Nie udało się wczytać minigames.js'));
+    }, { once: true });
+    document.head.appendChild(script);
+  });
+  return miniGamesLoading;
 }
 
 function saveMiniGamesInstalled() {
@@ -13304,6 +13343,22 @@ function renderMiniGamesHub(container) {
   });
   hub.appendChild(head);
 
+  if (miniHubTab === 'games' && !window.CHILL_MINIGAMES) {
+    const loading = document.createElement('div');
+    loading.className = 'mini-hub-loading';
+    loading.innerHTML = `<span class="mini-hub-spinner" aria-hidden="true"></span><p>${esc(t('Ładowanie Mini Gierek…'))}</p>`;
+    hub.appendChild(loading);
+    container.appendChild(hub);
+    ensureMiniGamesLoaded()
+      .then(() => {
+        if (current.kind === 'minigames' && miniHubTab === 'games') renderMiniGamesHub(container);
+      })
+      .catch(() => {
+        loading.innerHTML = `<p>${esc(t('Nie udało się wczytać Mini Gierek. Spróbuj ponownie.'))}</p>`;
+      });
+    return;
+  }
+
   if (miniHubTab === 'apps') renderMiniAppsSection(hub);
   else renderMiniGamesSection(hub);
 
@@ -13339,7 +13394,7 @@ function startMiniGameDownload(gameId) {
 }
 
 function createMiniGameSession(game) {
-  if (!CHILL_MINIGAMES?.createGame) {
+  if (!window.CHILL_MINIGAMES?.createGame) {
     toast(t('Nie udało się uruchomić gry.'));
     return false;
   }
@@ -13348,7 +13403,7 @@ function createMiniGameSession(game) {
     miniGameSession = null;
   }
   try {
-    miniGameSession = CHILL_MINIGAMES.createGame(game.id, $('minigameCanvas'), {
+    miniGameSession = window.CHILL_MINIGAMES.createGame(game.id, $('minigameCanvas'), {
       language: prefs.lang,
       onHud: (state) => renderMiniGameHud(state),
       onEnd: (result) => finishMiniGame(result),

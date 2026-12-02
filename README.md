@@ -34,6 +34,25 @@ Spokojny komunikator desktopowy (Rust + Tauri) z własną identyfikacją wizualn
 - **Tray i autostart** — Chill zostaje w zasobniku i może startować z Windows.
 - **Aktualizacje** — sprawdzanie GitHub Releases i automatyczne pobranie oraz uruchomienie instalatora, bez pytania o zgodę.
 
+## Wydajność (4.21.1)
+
+Wersja 4.21.1 nie zmienia funkcji widocznych w interfejsie — obniża pamięć i poprawia płynność:
+
+- **Lżejsze tło logowania** — zorze nie używają już filtra `blur(70px)`, tylko miękkich gradientów. To była największa pojedyncza pozycja pamięci: proces GPU WebView2 spadł z ok. 183 MB do ok. 93 MB.
+- **Nagłówek czatu bez `backdrop-filter`** — prawie kryjący gradient zamiast mieszania warstw przy każdym przewinięciu; wybrane tło aplikacji nadal delikatnie prześwituje.
+- **Mini Gierki ładowane leniwie** — `minigames.js` (ponad 120 KB kodu i katalogu) pobiera się dopiero po wejściu w zakładkę Mini, więc zwykły czat startuje lżej.
+- **Flagi WebView2** — limit sterty JS (128 MB), wyłączone niepotrzebne usługi w tle, sprawdzanie pisowni i aktualizacje komponentów. Osadzone aplikacje (TikTok, YouTube itd.) dostają te same opcje, więc działają bez błędu WebView2.
+- **Pomiar** (Windows 11, build release, świeży profil, ten sam komputer):
+
+| Metryka | 4.21.0 | 4.21.1 |
+| --- | ---: | ---: |
+| Suma pamięci prywatnej procesów | 383 MB | **255 MB** |
+| Suma pamięci roboczej procesów | 638 MB | **485 MB** |
+| Start do `/healthz` | ok. 2,1 s | **0,69 s** |
+| Procesy WebView2 | 9 | **8** |
+
+W Menedżerze zadań suma kolumny **Pamięć** dla Chill i procesów WebView2 wynosi teraz ok. **190 MB** (prywatny zestaw roboczy). Pomiar obejmuje ekran logowania; po zalogowaniu i otwarciu czatu wartości rosną o kilka–kilkanaście MB, w zależności od liczby wiadomości i mini aplikacji.
+
 ## Nowości (4.21.0)
 
 Wersja 4.21.0 łączy aplikację desktopową ze stroną publiczną, żeby wszyscy widzieli się nawzajem:

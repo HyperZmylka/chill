@@ -11,6 +11,7 @@ const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
 const renderer = fs.readFileSync(path.join(root, 'renderer.js'), 'utf8');
 const prepare = fs.readFileSync(path.join(root, 'scripts', 'prepare-tauri-ui.js'), 'utf8');
 const server = fs.readFileSync(path.join(root, 'rust', 'chill-desktop', 'src', 'server.rs'), 'utf8');
+const commands = fs.readFileSync(path.join(root, 'rust', 'chill-desktop', 'src', 'commands.rs'), 'utf8');
 const assets = fs.readFileSync(path.join(root, 'rust', 'chill-server', 'src', 'assets.rs'), 'utf8');
 
 function bootMarkup() {
@@ -64,4 +65,29 @@ test('okno Tauri ma ciemne tło przed pierwszym malowaniem', () => {
 test('zasoby Tauri zawierają ikonę SVG', () => {
   assert.match(prepare, /'build\/icon\.svg'/);
   assert.match(assets, /"build\/icon\.svg", "image\/svg\+xml"/);
+});
+
+test('minigames.js jest doczytywany dopiero po otwarciu Mini Gierek', () => {
+  assert.doesNotMatch(html, /<script src="minigames\.js"><\/script>/);
+  assert.match(renderer, /function ensureMiniGamesLoaded\(\)/);
+  assert.match(renderer, /script\.src = 'minigames\.js'/);
+  assert.match(renderer, /if \(miniHubTab === 'games' && !window\.CHILL_MINIGAMES\)/);
+  // Przed doczytaniem skryptu odwołanie do niezadeklarowanej zmiennej
+  // globalnej rzuca ReferenceError, więc kod musi używać window.CHILL_MINIGAMES.
+  assert.doesNotMatch(renderer, /(?<![\w.])CHILL_MINIGAMES/);
+});
+
+test('WebView2 startuje z flagami oszczędzającymi pamięć', () => {
+  assert.match(server, /DEFAULT_WEBVIEW_ARGS/);
+  assert.match(server, /--max-old-space-size=128/);
+  assert.match(server, /additional_browser_args\(&browser_args\)/);
+  assert.match(server, /CHILL_WEBVIEW_ARGS/);
+  // Osadzone aplikacje muszą dostać identyczne opcje WebView2, inaczej
+  // WebView2 zwraca ERROR_INVALID_STATE przy tworzeniu widoku potomnego.
+  assert.match(commands, /\.additional_browser_args\(&crate::server::webview_args\(\)\)/);
+});
+
+test('ciężkie efekty tła nie używają kosztownego filtra blur', () => {
+  assert.doesNotMatch(css, /\.aurora\s*\{[^}]*filter\s*:\s*blur/);
+  assert.doesNotMatch(css, /\.chat-header\s*\{[^}]*backdrop-filter\s*:\s*blur/);
 });

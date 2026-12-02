@@ -76,9 +76,48 @@ pub fn start(app: AppHandle) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Domyślne flagi WebView2 nastawione na niskie zużycie pamięci.
+///
+/// Wry domyślnie wyłącza własne menu i SmartScreen — te flagi muszą zostać
+/// powtórzone, bo `additional_browser_args` zastępuje domyślną listę.
+/// `CHILL_WEBVIEW_ARGS` pozwala nadpisać całość (np. do debugowania).
+const DEFAULT_WEBVIEW_ARGS: &str = concat!(
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,",
+    "AutofillServerCommunication,OptimizationHints ",
+    "--js-flags=--max-old-space-size=128 ",
+    "--disable-background-networking ",
+    "--disable-component-update ",
+    "--disable-domain-reliability ",
+    "--disable-sync ",
+    "--disable-spell-checking ",
+    "--disable-breakpad ",
+    "--no-first-run ",
+    "--no-default-browser-check ",
+    "--disk-cache-size=67108864"
+);
+
+pub(crate) fn webview_args() -> String {
+    if let Ok(custom) = std::env::var("CHILL_WEBVIEW_ARGS") {
+        let custom = custom.trim();
+        if !custom.is_empty() {
+            return custom.to_string();
+        }
+    }
+    // Jawnie ustawione argumenty powodują, że WebView2 ignoruje zmienną
+    // WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS. Doklejamy ją sami, żeby
+    // narzędzia diagnostyczne (np. zdalne debugowanie portu CDP) działały.
+    match std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+        Ok(extra) if !extra.trim().is_empty() => {
+            format!("{} {}", DEFAULT_WEBVIEW_ARGS, extra.trim())
+        }
+        _ => DEFAULT_WEBVIEW_ARGS.to_string(),
+    }
+}
+
 pub(crate) fn create_window(app: &AppHandle, url: &str) -> anyhow::Result<()> {
     let parsed = url::Url::parse(url)?;
     let hidden = std::env::args().any(|arg| arg == "--hidden");
+    let browser_args = webview_args();
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(parsed))
         .title("Chill")
         .inner_size(1320.0, 860.0)
@@ -86,6 +125,7 @@ pub(crate) fn create_window(app: &AppHandle, url: &str) -> anyhow::Result<()> {
         // Ciemne tło okna zapobiega białemu błyskowi przed pierwszym
         // namalowaniem ekranu startowego.
         .background_color(Color(5, 10, 8, 255))
+        .additional_browser_args(&browser_args)
         .visible(false)
         .build()?;
     if !hidden {

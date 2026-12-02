@@ -149,8 +149,12 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; margin: 
   aspect-ratio: 1;
   transform: translate(-50%, -50%) scale(0.86);
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 66%);
-  filter: blur(18px);
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--accent) 20%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 9%, transparent) 34%,
+    transparent 68%
+  );
   opacity: 0;
   animation: bootGlow 300ms ease-out 20ms both;
 }
@@ -326,14 +330,26 @@ body[data-theme="black"] .auth-showcase { background: linear-gradient(160deg, #0
 .aurora {
   position: absolute;
   border-radius: 50%;
-  filter: blur(70px);
   opacity: 0.55;
   pointer-events: none;
   animation: drift 16s ease-in-out infinite alternate;
 }
-.aurora-a { width: 520px; height: 520px; left: -160px; top: -120px; background: radial-gradient(circle, #3ee0a3, transparent 65%); }
-.aurora-b { width: 460px; height: 460px; right: -140px; top: 22%; background: radial-gradient(circle, #7cc8ff, transparent 65%); animation-delay: -5s; }
-.aurora-c { width: 400px; height: 400px; left: 18%; bottom: -180px; background: radial-gradient(circle, #ffa46b, transparent 65%); animation-delay: -9s; }
+/* Miękkie gradienty zamiast filtra blur(70px): ten sam wygląd, znacznie
+   mniejsze obciążenie procesu GPU i mniej pamięci WebView2. */
+.aurora-a {
+  width: 640px; height: 640px; left: -210px; top: -170px;
+  background: radial-gradient(circle, rgba(62, 224, 163, 0.95) 0%, rgba(62, 224, 163, 0.52) 24%, rgba(62, 224, 163, 0.16) 48%, transparent 72%);
+}
+.aurora-b {
+  width: 570px; height: 570px; right: -180px; top: 18%;
+  background: radial-gradient(circle, rgba(124, 200, 255, 0.92) 0%, rgba(124, 200, 255, 0.48) 26%, rgba(124, 200, 255, 0.14) 50%, transparent 73%);
+  animation-delay: -5s;
+}
+.aurora-c {
+  width: 500px; height: 500px; left: 15%; bottom: -220px;
+  background: radial-gradient(circle, rgba(255, 164, 107, 0.9) 0%, rgba(255, 164, 107, 0.46) 26%, rgba(255, 164, 107, 0.13) 50%, transparent 73%);
+  animation-delay: -9s;
+}
 @keyframes drift {
   from { transform: translate3d(0, 0, 0) scale(1); }
   to { transform: translate3d(40px, -30px, 0) scale(1.12); }
@@ -1582,8 +1598,15 @@ body[data-theme="white"] .audio-menu-toggle.on .audio-switch span { background: 
   display: flex; align-items: center; gap: 12px;
   height: 74px; padding: 0 22px;
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
-  backdrop-filter: blur(14px);
+  /* Prawie kryjący gradient zamiast backdrop-filter: tło użytkownika
+     nadal delikatnie prześwituje, ale przewijanie nie miesza warstw. */
+  background: var(--bg);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bg) 96%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 88%, transparent) 100%
+  );
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.08);
   flex: 0 0 auto;
   z-index: 3;
 }

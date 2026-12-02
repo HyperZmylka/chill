@@ -162,7 +162,11 @@ pub async fn chill_open_app(
     let parsed = url::Url::parse(url).map_err(|_| "Nieprawidłowy adres aplikacji.".to_string())?;
     let webview = window
         .add_child(
-            WebviewBuilder::new(label, WebviewUrl::External(parsed)),
+            WebviewBuilder::new(label, WebviewUrl::External(parsed))
+                // WebView2 wymaga identycznych opcji dla wszystkich widoków
+                // korzystających z tego samego folderu danych. Bez tego
+                // tworzenie osadzonych aplikacji kończy się błędem 0x8007139F.
+                .additional_browser_args(&crate::server::webview_args()),
             LogicalPosition::new(bounds.x.max(0.0), bounds.y.max(0.0)),
             LogicalSize::new(bounds.width.max(1.0), bounds.height.max(1.0)),
         )
