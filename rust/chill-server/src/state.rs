@@ -699,6 +699,14 @@ impl AppState {
                     "banner": sanitize_banner(&member.banner),
                     "badges": member.badges,
                     "games": member.games,
+                    "nameplate": sanitize_profile_style(&member.nameplate, PROFILE_NAMEPLATES),
+                    "decoration": sanitize_profile_style(&member.decoration, PROFILE_DECORATIONS),
+                    "frame": sanitize_profile_style(&member.frame, PROFILE_FRAMES),
+                    "nameStyle": sanitize_profile_style(&member.name_style, PROFILE_NAME_STYLES),
+                    "favoriteGame": sanitize_favorite_game(&member.favorite_game),
+                    "wishlist": sanitize_games(&json!(member.wishlist)),
+                    "connections": sanitize_connections(&json!(member.connections)),
+                    "recentGames": sanitize_recent_games(&json!(member.recent_games)),
                     "playing": playing,
                     "playingIcon": playing.as_ref().map(|_| sanitize_game_icon(member.playing_icon.as_deref().unwrap_or(""))),
                     "playingPlatform": playing.as_ref().map(|_| sanitize_game_platform(member.playing_platform.as_deref().unwrap_or(""))),
@@ -1629,6 +1637,17 @@ fn normalize_servers(store: &mut ServersStore) {
                 member.banner = sanitize_banner(&member.banner);
                 member.badges = sanitize_badges(&json!(member.badges), &["piwo"]);
                 member.games = sanitize_games(&json!(member.games));
+                member.nameplate =
+                    sanitize_profile_style(&member.nameplate, PROFILE_NAMEPLATES);
+                member.decoration =
+                    sanitize_profile_style(&member.decoration, PROFILE_DECORATIONS);
+                member.frame = sanitize_profile_style(&member.frame, PROFILE_FRAMES);
+                member.name_style =
+                    sanitize_profile_style(&member.name_style, PROFILE_NAME_STYLES);
+                member.favorite_game = sanitize_favorite_game(&member.favorite_game);
+                member.wishlist = sanitize_games(&json!(member.wishlist));
+                member.connections = sanitize_connections(&json!(member.connections));
+                member.recent_games = sanitize_recent_games(&json!(member.recent_games));
                 member.about = take_chars(&member.about, 160);
             }
             let channel_ids: HashSet<String> =

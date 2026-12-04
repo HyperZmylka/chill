@@ -17,6 +17,7 @@ Spokojny komunikator desktopowy (Rust + Tauri) z własną identyfikacją wizualn
 - **Wiadomości prywatne** — rozmowy 1:1 z kontami lokalnymi oraz ze znajomymi dodanymi z serwerów.
 - **Znajomi** — kliknij profil innego członka serwera, dodaj go do znajomych i pisz bezpośrednio.
 - **Profile z banerem i kolekcją gier** — własny avatar (emoji lub zdjęcie), baner (czarny preset, gotowe wzory, własny gradient/wzór/emoji albo obraz), odznaki, handle, wspólni znajomi i serwery oraz kolekcja do 12 gier z kartą aktualnie uruchomionej gry i akcjami Medal.
+- **Personalizacja profilu** — bez Nitro i bez płatności: 6 tabliczek, 7 dekoracji awatara, 7 ramek, 5 stylów nazwy, ulubiona gra, do 5 połączonych kont, lista życzeń do 12 pozycji i automatycznie zapisywane ostatnio grane gry. Profil ma zakładki Tablica, Aktywność i Lista życzeń.
 - **Trwała historia** — wiadomości serwera zapisują się u osoby, która go hostuje; DM-y lokalne w `chat-data.json`, a DM-y serwerowe u hosta w `servers.json`.
 - **Emoji** — picker z wyszukiwarką i listą ostatnio używanych.
 - **Naklejki** — wbudowany zestaw Chill Pack (24 grafiki SVG), kategorie i wyszukiwarka; wybrana naklejka pojawia się bezpośrednio w rozmowie.
@@ -33,6 +34,17 @@ Spokojny komunikator desktopowy (Rust + Tauri) z własną identyfikacją wizualn
 - **Profil w rogu** — awatar, nazwa i przyciski są przypięte do lewego dolnego rogu. Kliknięcie własnego profilu wysuwa kartę z banerem, odznakami, opisem, kolekcją gier i menu: edycja profilu, status, odznaki, konta, kopiowanie ID i wylogowanie.
 - **Tray i autostart** — Chill zostaje w zasobniku i może startować z Windows.
 - **Aktualizacje** — sprawdzanie GitHub Releases i automatyczne pobranie oraz uruchomienie instalatora, bez pytania o zgodę.
+
+## Nowości (4.22.0)
+
+Wersja 4.22.0 dodaje darmową personalizację profilu w stylu Discorda — bez Nitro, sklepu i blokad:
+
+- **Wygląd profilu** — 6 tabliczek pod nazwą, 7 dekoracji awatara, 7 ramek i 5 stylów nazwy. Wszystko wybiera się w edytorze i od razu widać w podglądzie.
+- **Tablica, Aktywność i Lista życzeń** — profil ma trzy zakładki. Na tablicy są opis, ulubiona gra i połączone konta; aktywność pokazuje kolekcję i ostatnio grane gry, a lista życzeń do 12 tytułów.
+- **Połączone konta** — do 5 linków (Discord, YouTube, Twitch, Steam, Roblox, Xbox, PlayStation, Spotify, GitHub, TikTok, strona). Linki są sprawdzane po stronie serwera i otwierają się bezpiecznie poza aplikacją.
+- **Ulubiona gra i lista życzeń** — własny tytuł i platforma, niezależne od kolekcji gier i automatycznego wykrywania.
+- **Ostatnio grane** — serwer zapisuje do 8 ostatnich gier z aktywności, bez duplikatów i bez ręcznego edytowania.
+- **Bez zmian w danych** — nowe pola są opcjonalne, więc istniejące konta i serwery wczytują się bez migracji.
 
 ## Wydajność (4.21.1)
 

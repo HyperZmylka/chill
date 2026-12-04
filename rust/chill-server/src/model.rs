@@ -14,6 +14,26 @@ pub const SERVER_DESCRIPTION_LENGTH: usize = 280;
 pub const PROFILE_AVATAR_MAX: usize = 260_000;
 pub const PROFILE_BANNER_MAX: usize = 720_000;
 pub const GAME_ICON_MAX: usize = 120_000;
+pub const PROFILE_CONNECTIONS_LIMIT: usize = 5;
+pub const PROFILE_WISHLIST_LIMIT: usize = 12;
+pub const PROFILE_RECENT_GAMES_LIMIT: usize = 8;
+
+pub const PROFILE_NAMEPLATES: &[&str] = &[
+    "none", "aurora", "ember", "frost", "bloom", "midnight", "toxic",
+];
+pub const PROFILE_DECORATIONS: &[&str] = &[
+    "none", "sparkle", "snow", "hearts", "flame", "leaf", "star", "neon",
+];
+pub const PROFILE_FRAMES: &[&str] = &[
+    "none", "aurora", "neon", "frost", "ember", "gold", "bloom", "mono",
+];
+pub const PROFILE_NAME_STYLES: &[&str] = &[
+    "default", "serif", "mono", "cursive", "pixel", "heavy",
+];
+pub const PROFILE_CONNECTION_PLATFORMS: &[&str] = &[
+    "discord", "youtube", "twitch", "steam", "roblox", "xbox", "playstation",
+    "spotify", "github", "tiktok", "website", "other",
+];
 
 static CONTROL_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"[\u{0000}-\u{001f}\u{007f}]").unwrap());
 static DESCRIPTION_CONTROL_RE: Lazy<Regex> =
@@ -34,6 +54,12 @@ static INVITE_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[A-Z0-9]{4,12}$").unw
 static EMAIL_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$").unwrap());
 static USERNAME_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[a-zA-Z0-9_.]{3,20}$").unwrap());
+static PROFILE_LINK_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r#"(?i)^https://[^\s<>"']{4,200}$"#).unwrap());
+const GAME_PLATFORMS: &[&str] = &[
+    "medal", "steam", "roblox", "epic", "gog", "xbox", "ea", "ubisoft", "battlenet", "riot",
+    "minecraft", "itch", "other",
+];
 
 pub fn now_ms() -> u64 {
     SystemTime::now()
@@ -144,12 +170,8 @@ pub fn sanitize_game_icon(value: &str) -> String {
 }
 
 pub fn sanitize_game_platform(value: &str) -> String {
-    const ALLOWED: &[&str] = &[
-        "medal", "steam", "roblox", "epic", "gog", "xbox", "ea", "ubisoft", "battlenet", "riot",
-        "minecraft", "itch", "other",
-    ];
     let platform = value.to_lowercase();
-    if ALLOWED.contains(&platform.as_str()) {
+    if GAME_PLATFORMS.contains(&platform.as_str()) {
         platform
     } else {
         "other".to_string()
@@ -243,14 +265,119 @@ pub fn sanitize_badges(value: &Value, fallback: &[&str]) -> Vec<String> {
     result
 }
 
+pub fn sanitize_profile_style(value: &str, allowed: &[&str]) -> String {
+    let text = value.trim().to_lowercase();
+    if allowed.contains(&text.as_str()) {
+        text
+    } else {
+        allowed.first().copied().unwrap_or("none").to_string()
+    }
+}
+
+pub fn sanitize_favorite_game(value: &str) -> String {
+    take_chars(&SPACE_RE.replace_all(value.trim(), " "), 40)
+}
+
+pub fn sanitize_connections(value: &Value) -> Vec<ProfileConnection> {
+    let Some(items) = value.as_array() else {
+        return Vec::new();
+    };
+    let mut seen = HashSet::new();
+    let mut result = Vec::new();
+    for item in items {
+        let Some(object) = item.as_object() else {
+            continue;
+        };
+        let platform = object
+            .get("platform")
+            .map(value_to_string)
+            .unwrap_or_else(|| "other".to_string())
+            .trim()
+            .to_lowercase();
+        let platform = if PROFILE_CONNECTION_PLATFORMS.contains(&platform.as_str()) {
+            platform
+        } else {
+            "other".to_string()
+        };
+        let url = object
+            .get("url")
+            .map(value_to_string)
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        if !PROFILE_LINK_RE.is_match(&url) || !seen.insert(url.to_lowercase()) {
+            continue;
+        }
+        let raw_label = object
+            .get("label")
+            .map(value_to_string)
+            .unwrap_or_default();
+        let raw_label = CONTROL_RE.replace_all(&raw_label, " ");
+        let raw_label = SPACE_RE.replace_all(&raw_label, " ");
+        let mut label = take_chars(raw_label.trim(), 32);
+        if label.is_empty() {
+            label = platform.clone();
+        }
+        result.push(ProfileConnection {
+            platform,
+            label,
+            url,
+        });
+        if result.len() >= PROFILE_CONNECTIONS_LIMIT {
+            break;
+        }
+    }
+    result
+}
+
+pub fn sanitize_recent_games(value: &Value) -> Vec<RecentGame> {
+    let Some(items) = value.as_array() else {
+        return Vec::new();
+    };
+    let mut seen = HashSet::new();
+    let mut result = Vec::new();
+    for item in items {
+        let Some(object) = item.as_object() else {
+            continue;
+        };
+        let title = object.get("title").map(value_to_string).unwrap_or_default();
+        let title = take_chars(&SPACE_RE.replace_all(title.trim(), " "), 40);
+        if title.is_empty() {
+            continue;
+        }
+        let key = title.to_lowercase();
+        if !seen.insert(key) {
+            continue;
+        }
+        let platform = object
+            .get("platform")
+            .map(value_to_string)
+            .unwrap_or_else(|| "other".to_string());
+        let color = object
+            .get("color")
+            .map(|value| safe_hex(value, ""))
+            .unwrap_or_default();
+        let played_at = object
+            .get("playedAt")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        result.push(RecentGame {
+            title,
+            platform: sanitize_game_platform(&platform),
+            color,
+            played_at,
+        });
+        if result.len() >= PROFILE_RECENT_GAMES_LIMIT {
+            break;
+        }
+    }
+    result
+}
+
 pub fn sanitize_games(value: &Value) -> Vec<Game> {
     let Some(items) = value.as_array() else {
         return Vec::new();
     };
-    let allowed = [
-        "medal", "steam", "roblox", "epic", "gog", "xbox", "ea", "ubisoft", "battlenet", "riot",
-        "minecraft", "itch", "other",
-    ];
     let mut seen = HashSet::new();
     let mut result = Vec::new();
     for item in items {
@@ -269,7 +396,7 @@ pub fn sanitize_games(value: &Value) -> Vec<Game> {
             .map(value_to_string)
             .unwrap_or_else(|| "medal".to_string())
             .to_lowercase();
-        let platform = if allowed.contains(&platform.as_str()) {
+        let platform = if GAME_PLATFORMS.contains(&platform.as_str()) {
             platform
         } else {
             "other".to_string()
@@ -372,12 +499,29 @@ pub fn valid_username(value: &str) -> bool {
     USERNAME_RE.is_match(value)
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Game {
     pub title: String,
     pub platform: String,
     pub color: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ProfileConnection {
+    pub platform: String,
+    pub label: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct RecentGame {
+    pub title: String,
+    pub platform: String,
+    pub color: String,
+    pub played_at: u64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -394,6 +538,14 @@ pub struct Account {
     pub banner: Value,
     pub badges: Vec<String>,
     pub games: Vec<Game>,
+    pub nameplate: String,
+    pub decoration: String,
+    pub frame: String,
+    pub name_style: String,
+    pub favorite_game: String,
+    pub wishlist: Vec<Game>,
+    pub connections: Vec<ProfileConnection>,
+    pub recent_games: Vec<RecentGame>,
     pub salt: String,
     pub hash: String,
     pub created_at: u64,
@@ -424,7 +576,15 @@ impl Account {
             "avatar": sanitize_avatar(&self.avatar),
             "banner": sanitize_banner(&self.banner),
             "badges": sanitize_badges(&Value::Array(self.badges.iter().cloned().map(Value::String).collect()), &["piwo"]),
-            "games": self.games,
+            "games": sanitize_games(&json!(self.games)),
+            "nameplate": sanitize_profile_style(&self.nameplate, PROFILE_NAMEPLATES),
+            "decoration": sanitize_profile_style(&self.decoration, PROFILE_DECORATIONS),
+            "frame": sanitize_profile_style(&self.frame, PROFILE_FRAMES),
+            "nameStyle": sanitize_profile_style(&self.name_style, PROFILE_NAME_STYLES),
+            "favoriteGame": sanitize_favorite_game(&self.favorite_game),
+            "wishlist": sanitize_games(&json!(self.wishlist)),
+            "connections": sanitize_connections(&json!(self.connections)),
+            "recentGames": sanitize_recent_games(&json!(self.recent_games)),
             "createdAt": self.created_at,
         })
     }
@@ -463,6 +623,14 @@ pub struct ServerMember {
     pub banner: Value,
     pub badges: Vec<String>,
     pub games: Vec<Game>,
+    pub nameplate: String,
+    pub decoration: String,
+    pub frame: String,
+    pub name_style: String,
+    pub favorite_game: String,
+    pub wishlist: Vec<Game>,
+    pub connections: Vec<ProfileConnection>,
+    pub recent_games: Vec<RecentGame>,
     pub about: String,
     pub playing: Option<String>,
     pub playing_icon: Option<String>,
@@ -726,6 +894,45 @@ pub fn profile_patch(msg: &Value) -> Map<String, Value> {
     if let Some(value) = object.get("games").filter(|value| value.is_array()) {
         patch.insert("games".to_string(), json!(sanitize_games(value)));
     }
+    if let Some(value) = object.get("nameplate").and_then(Value::as_str) {
+        patch.insert(
+            "nameplate".to_string(),
+            Value::String(sanitize_profile_style(value, PROFILE_NAMEPLATES)),
+        );
+    }
+    if let Some(value) = object.get("decoration").and_then(Value::as_str) {
+        patch.insert(
+            "decoration".to_string(),
+            Value::String(sanitize_profile_style(value, PROFILE_DECORATIONS)),
+        );
+    }
+    if let Some(value) = object.get("frame").and_then(Value::as_str) {
+        patch.insert(
+            "frame".to_string(),
+            Value::String(sanitize_profile_style(value, PROFILE_FRAMES)),
+        );
+    }
+    if let Some(value) = object.get("nameStyle").and_then(Value::as_str) {
+        patch.insert(
+            "nameStyle".to_string(),
+            Value::String(sanitize_profile_style(value, PROFILE_NAME_STYLES)),
+        );
+    }
+    if let Some(value) = object.get("favoriteGame").and_then(Value::as_str) {
+        patch.insert(
+            "favoriteGame".to_string(),
+            Value::String(sanitize_favorite_game(value)),
+        );
+    }
+    if let Some(value) = object.get("wishlist").filter(|value| value.is_array()) {
+        patch.insert("wishlist".to_string(), json!(sanitize_games(value)));
+    }
+    if let Some(value) = object.get("connections").filter(|value| value.is_array()) {
+        patch.insert(
+            "connections".to_string(),
+            json!(sanitize_connections(value)),
+        );
+    }
     if let Some(value) = object.get("about").and_then(Value::as_str) {
         patch.insert(
             "about".to_string(),
@@ -789,4 +996,64 @@ pub fn profile_patch(msg: &Value) -> Map<String, Value> {
         }
     }
     patch
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn profile_style_falls_back_to_first_allowed_value() {
+        assert_eq!(sanitize_profile_style("Aurora", PROFILE_NAMEPLATES), "aurora");
+        assert_eq!(sanitize_profile_style("unknown", PROFILE_NAMEPLATES), "none");
+        assert_eq!(sanitize_profile_style("unknown", PROFILE_NAME_STYLES), "default");
+    }
+
+    #[test]
+    fn favorite_game_is_trimmed_and_limited() {
+        assert_eq!(sanitize_favorite_game("  Wiedźmin   3  "), "Wiedźmin 3");
+        let long = "a".repeat(80);
+        assert_eq!(sanitize_favorite_game(&long).chars().count(), 40);
+    }
+
+    #[test]
+    fn connections_reject_unsafe_links_dedupe_and_cap() {
+        let value = json!([
+            { "platform": "discord", "label": "  Mój   Discord ", "url": "https://discord.gg/test" },
+            { "platform": "discord", "label": "duplicate", "url": "https://discord.gg/test" },
+            { "platform": "steam", "label": "", "url": "http://steamcommunity.com/id/test" },
+            { "platform": "steam", "label": "", "url": "https://steamcommunity.com/id/test" },
+            { "platform": "unknown", "label": "Strona", "url": "https://example.com/1" },
+            { "platform": "twitch", "label": "", "url": "https://twitch.tv/one" },
+            { "platform": "youtube", "label": "", "url": "https://youtube.com/@two" },
+            { "platform": "github", "label": "", "url": "https://github.com/three" }
+        ]);
+        let connections = sanitize_connections(&value);
+        assert_eq!(connections.len(), PROFILE_CONNECTIONS_LIMIT);
+        assert_eq!(connections[0].label, "Mój Discord");
+        assert_eq!(connections[1].label, "steam");
+        assert_eq!(connections[2].platform, "other");
+        assert!(connections.iter().all(|item| item.url.starts_with("https://")));
+    }
+
+    #[test]
+    fn recent_games_are_clean_deduped_and_capped() {
+        let mut items = Vec::new();
+        for index in 0..10 {
+            items.push(json!({
+                "title": if index == 1 { "hades".to_string() } else { format!("Gra {index}") },
+                "platform": if index == 2 { "unknown" } else { "steam" },
+                "color": if index == 3 { "red" } else { "#3ee0a3" },
+                "playedAt": index
+            }));
+        }
+        items.push(json!({ "title": "HADES", "platform": "steam" }));
+        let games = sanitize_recent_games(&Value::Array(items));
+        assert_eq!(games.len(), PROFILE_RECENT_GAMES_LIMIT);
+        assert_eq!(games[0].title, "Gra 0");
+        assert_eq!(games[1].title, "hades");
+        assert_eq!(games[2].platform, "other");
+        assert_eq!(games[3].color, "");
+        assert_eq!(games.iter().filter(|game| game.title.eq_ignore_ascii_case("hades")).count(), 1);
+    }
 }

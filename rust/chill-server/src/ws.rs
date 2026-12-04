@@ -706,6 +706,14 @@ fn handle_join_server(state: &AppState, conn_id: u64, local: bool, ip: &str, msg
             patch.insert("banner".to_string(), profile["banner"].clone());
             patch.insert("badges".to_string(), profile["badges"].clone());
             patch.insert("games".to_string(), profile["games"].clone());
+            patch.insert("nameplate".to_string(), profile["nameplate"].clone());
+            patch.insert("decoration".to_string(), profile["decoration"].clone());
+            patch.insert("frame".to_string(), profile["frame"].clone());
+            patch.insert("nameStyle".to_string(), profile["nameStyle"].clone());
+            patch.insert("favoriteGame".to_string(), profile["favoriteGame"].clone());
+            patch.insert("wishlist".to_string(), profile["wishlist"].clone());
+            patch.insert("connections".to_string(), profile["connections"].clone());
+            patch.insert("recentGames".to_string(), profile["recentGames"].clone());
             patch.insert("about".to_string(), profile["about"].clone());
         }
     }
@@ -821,6 +829,48 @@ fn handle_join_server(state: &AppState, conn_id: u64, local: bool, ip: &str, msg
                 .get("games")
                 .map(sanitize_games)
                 .unwrap_or_default(),
+            nameplate: patch
+                .get("nameplate")
+                .and_then(Value::as_str)
+                .map(|value| sanitize_profile_style(value, PROFILE_NAMEPLATES))
+                .unwrap_or_else(|| "none".to_string()),
+            decoration: patch
+                .get("decoration")
+                .and_then(Value::as_str)
+                .map(|value| sanitize_profile_style(value, PROFILE_DECORATIONS))
+                .unwrap_or_else(|| "none".to_string()),
+            frame: patch
+                .get("frame")
+                .and_then(Value::as_str)
+                .map(|value| sanitize_profile_style(value, PROFILE_FRAMES))
+                .unwrap_or_else(|| "none".to_string()),
+            name_style: patch
+                .get("nameStyle")
+                .and_then(Value::as_str)
+                .map(|value| sanitize_profile_style(value, PROFILE_NAME_STYLES))
+                .unwrap_or_else(|| "default".to_string()),
+
+            favorite_game: patch
+                .get("favoriteGame")
+                .and_then(Value::as_str)
+                .map(sanitize_favorite_game)
+                .unwrap_or_default(),
+            wishlist: patch
+                .get("wishlist")
+                .map(sanitize_games)
+                .unwrap_or_default(),
+            connections: patch
+                .get("connections")
+                .map(sanitize_connections)
+                .unwrap_or_default(),
+            recent_games: if account_id.is_empty() {
+                Vec::new()
+            } else {
+                state
+                    .find_user(&account_id)
+                    .map(|account| account.recent_games)
+                    .unwrap_or_default()
+            },
             about: patch
                 .get("about")
                 .and_then(Value::as_str)
@@ -967,6 +1017,30 @@ fn apply_member_patch(member: &mut ServerMember, patch: &Map<String, Value>) {
     }
     if let Some(value) = patch.get("games") {
         member.games = sanitize_games(value);
+    }
+    if let Some(value) = patch.get("nameplate").and_then(Value::as_str) {
+        member.nameplate = sanitize_profile_style(value, PROFILE_NAMEPLATES);
+    }
+    if let Some(value) = patch.get("decoration").and_then(Value::as_str) {
+        member.decoration = sanitize_profile_style(value, PROFILE_DECORATIONS);
+    }
+    if let Some(value) = patch.get("frame").and_then(Value::as_str) {
+        member.frame = sanitize_profile_style(value, PROFILE_FRAMES);
+    }
+    if let Some(value) = patch.get("nameStyle").and_then(Value::as_str) {
+        member.name_style = sanitize_profile_style(value, PROFILE_NAME_STYLES);
+    }
+    if let Some(value) = patch.get("favoriteGame").and_then(Value::as_str) {
+        member.favorite_game = sanitize_favorite_game(value);
+    }
+    if let Some(value) = patch.get("wishlist") {
+        member.wishlist = sanitize_games(value);
+    }
+    if let Some(value) = patch.get("connections") {
+        member.connections = sanitize_connections(value);
+    }
+    if let Some(value) = patch.get("recentGames").filter(|value| value.is_array()) {
+        member.recent_games = sanitize_recent_games(value);
     }
     if let Some(value) = patch.get("about").and_then(Value::as_str) {
         member.about = value.to_string();
@@ -3344,6 +3418,11 @@ fn handle_activity(state: &AppState, conn_id: u64, local: bool, msg: &Value) {
         .or_else(|| payload_u64(msg, "since"))
         .filter(|value| *value > 0)
         .unwrap_or(now);
+    let previous = state
+        .online
+        .read()
+        .get(&user_id)
+        .and_then(|user| user.playing.clone());
     state.update_online(&user_id, |user| {
         user.playing = if title.is_empty() {
             None
@@ -3363,6 +3442,26 @@ fn handle_activity(state: &AppState, conn_id: u64, local: bool, msg: &Value) {
         user.playing_since = if title.is_empty() { None } else { Some(since) };
         user.last_seen = now;
     });
+    if !title.is_empty() && previous.as_deref() != Some(title.as_str()) {
+        let platform = sanitize_game_platform(&payload_string(msg, "playingPlatform"));
+        let mut store = state.accounts.write();
+        if let Some(user) = store.users.iter_mut().find(|user| user.id == user_id) {
+            user.recent_games
+                .retain(|game| !game.title.eq_ignore_ascii_case(&title));
+            user.recent_games.insert(
+                0,
+                RecentGame {
+                    title: title.clone(),
+                    platform,
+                    color: user.color.clone(),
+                    played_at: now,
+                },
+            );
+            user.recent_games.truncate(PROFILE_RECENT_GAMES_LIMIT);
+        }
+        drop(store);
+        state.save_accounts();
+    }
     state.broadcast_global("user:update", json!({ "users": state.users_payload() }));
 }
 
@@ -3430,6 +3529,27 @@ fn handle_profile(state: &AppState, conn_id: u64, local: bool, msg: &Value) {
         }
         if let Some(value) = patch.get("games") {
             user.games = sanitize_games(value);
+        }
+        if let Some(value) = patch.get("nameplate").and_then(Value::as_str) {
+            user.nameplate = sanitize_profile_style(value, PROFILE_NAMEPLATES);
+        }
+        if let Some(value) = patch.get("decoration").and_then(Value::as_str) {
+            user.decoration = sanitize_profile_style(value, PROFILE_DECORATIONS);
+        }
+        if let Some(value) = patch.get("frame").and_then(Value::as_str) {
+            user.frame = sanitize_profile_style(value, PROFILE_FRAMES);
+        }
+        if let Some(value) = patch.get("nameStyle").and_then(Value::as_str) {
+            user.name_style = sanitize_profile_style(value, PROFILE_NAME_STYLES);
+        }
+        if let Some(value) = patch.get("favoriteGame").and_then(Value::as_str) {
+            user.favorite_game = sanitize_favorite_game(value);
+        }
+        if let Some(value) = patch.get("wishlist") {
+            user.wishlist = sanitize_games(value);
+        }
+        if let Some(value) = patch.get("connections") {
+            user.connections = sanitize_connections(value);
         }
     }
     state.save_accounts();

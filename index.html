@@ -608,6 +608,7 @@
       <div class="profile-head">
         <div class="profile-avatar-wrap">
           <span class="avatar large profile-avatar" id="userProfileAvatar">?</span>
+          <span class="profile-decoration" id="userProfileDecoration" aria-hidden="true" hidden></span>
           <span class="profile-presence" id="userProfilePresence"></span>
         </div>
         <div class="profile-id">
@@ -620,31 +621,72 @@
         </div>
       </div>
       <div class="profile-body">
-        <p class="user-card-about" id="userProfileAbout"></p>
-        <p class="profile-shared" id="userProfileShared"></p>
-        <div class="user-card-server" id="userProfileServer" hidden></div>
-        <section class="profile-collection" id="userProfileCollection">
-          <div class="profile-collection-head">
-            <h3 data-i18n="Kolekcja gier">Kolekcja gier</h3>
-            <span id="userProfileGameCount"></span>
-          </div>
-          <div class="profile-game-strip" id="userProfileGameStrip"></div>
-          <p class="profile-empty" id="userProfileGamesEmpty" hidden data-i18n="Brak gier w kolekcji.">Brak gier w kolekcji.</p>
-        </section>
-        <section class="profile-playing-card" id="userProfileGameCard" hidden>
-          <div class="profile-playing-head">
-            <span class="profile-playing-icon" id="userProfileGameIcon">🎮</span>
-            <div class="profile-playing-id">
-              <strong id="userProfileGameTitle">—</strong>
-              <small id="userProfileGameDesc"></small>
+        <div class="profile-tabs" role="tablist" id="userProfileTabs" aria-label="Sekcje profilu" data-i18n-aria-label="Sekcje profilu">
+          <button type="button" class="profile-tab active" role="tab" data-profile-tab="board" aria-selected="true" data-i18n="Tablica">Tablica</button>
+          <button type="button" class="profile-tab" role="tab" data-profile-tab="activity" aria-selected="false" data-i18n="Aktywność">Aktywność</button>
+          <button type="button" class="profile-tab" role="tab" data-profile-tab="wishlist" aria-selected="false" data-i18n="Lista życzeń">Lista życzeń</button>
+        </div>
+        <div class="profile-tab-panel" data-profile-panel="board">
+          <p class="user-card-about" id="userProfileAbout"></p>
+          <p class="profile-shared" id="userProfileShared"></p>
+          <div class="user-card-server" id="userProfileServer" hidden></div>
+          <section class="profile-widget profile-favorite" id="userProfileFavorite" hidden>
+            <div class="profile-widget-head">
+              <h3 data-i18n="Ulubiona gra">Ulubiona gra</h3>
             </div>
-            <span class="profile-playing-time" id="userProfileGameTime">0:00:00</span>
-          </div>
-          <div class="profile-playing-actions">
-            <button type="button" class="btn-secondary small" id="profileGameFollow" data-i18n="Obserwuj na Medal">Obserwuj na Medal</button>
-            <button type="button" class="btn-primary small" id="profileGameDownload" data-i18n="Pobierz Medal">Pobierz Medal</button>
-          </div>
-        </section>
+            <div class="profile-favorite-body">
+              <span class="profile-favorite-icon" id="userProfileFavoriteIcon" aria-hidden="true">🎮</span>
+              <strong id="userProfileFavoriteTitle"></strong>
+            </div>
+          </section>
+          <section class="profile-widget profile-connections" id="userProfileConnections" hidden>
+            <div class="profile-widget-head">
+              <h3 data-i18n="Połączone konta">Połączone konta</h3>
+              <span id="userProfileConnectionCount"></span>
+            </div>
+            <div class="profile-connections-list" id="userProfileConnectionList"></div>
+          </section>
+        </div>
+        <div class="profile-tab-panel" data-profile-panel="activity" hidden>
+          <section class="profile-playing-card" id="userProfileGameCard" hidden>
+            <div class="profile-playing-head">
+              <span class="profile-playing-icon" id="userProfileGameIcon">🎮</span>
+              <div class="profile-playing-id">
+                <strong id="userProfileGameTitle">—</strong>
+                <small id="userProfileGameDesc"></small>
+              </div>
+              <span class="profile-playing-time" id="userProfileGameTime">0:00:00</span>
+            </div>
+            <div class="profile-playing-actions">
+              <button type="button" class="btn-secondary small" id="profileGameFollow" data-i18n="Obserwuj na Medal">Obserwuj na Medal</button>
+              <button type="button" class="btn-primary small" id="profileGameDownload" data-i18n="Pobierz Medal">Pobierz Medal</button>
+            </div>
+          </section>
+          <section class="profile-widget profile-recent" id="userProfileRecent" hidden>
+            <div class="profile-widget-head">
+              <h3 data-i18n="Ostatnio grane">Ostatnio grane</h3>
+            </div>
+            <div class="profile-recent-list" id="userProfileRecentList"></div>
+          </section>
+          <section class="profile-collection" id="userProfileCollection">
+            <div class="profile-collection-head">
+              <h3 data-i18n="Kolekcja gier">Kolekcja gier</h3>
+              <span id="userProfileGameCount"></span>
+            </div>
+            <div class="profile-game-strip" id="userProfileGameStrip"></div>
+            <p class="profile-empty" id="userProfileGamesEmpty" hidden data-i18n="Brak gier w kolekcji.">Brak gier w kolekcji.</p>
+          </section>
+        </div>
+        <div class="profile-tab-panel" data-profile-panel="wishlist" hidden>
+          <section class="profile-collection profile-wishlist">
+            <div class="profile-collection-head">
+              <h3 data-i18n="Lista życzeń">Lista życzeń</h3>
+              <span id="userProfileWishlistCount"></span>
+            </div>
+            <div class="profile-game-strip" id="userProfileWishlist"></div>
+            <p class="profile-empty" id="userProfileWishlistEmpty" hidden data-i18n="Lista życzeń jest pusta.">Lista życzeń jest pusta.</p>
+          </section>
+        </div>
         <p class="saved-note" id="userProfileNote"></p>
         <p class="form-error" id="userProfileError"></p>
         <div class="user-card-actions">
@@ -740,6 +782,7 @@
             <div class="profile-editor-head">
               <div class="profile-avatar-wrap">
                 <span class="avatar large profile-avatar" id="settingsAvatar">?</span>
+                <span class="profile-decoration" id="settingsDecoration" aria-hidden="true" hidden></span>
                 <span class="profile-presence online"></span>
               </div>
               <div class="profile-editor-id">
@@ -816,6 +859,65 @@
           </div>
 
           <div class="setting-block">
+            <span class="setting-label" data-i18n="Personalizacja profilu">Personalizacja profilu</span>
+            <div class="profile-style-grid">
+              <label class="field compact-field">
+                <span data-i18n="Tabliczka">Tabliczka</span>
+                <select id="profileNameplate">
+                  <option value="none" data-i18n="Brak">Brak</option>
+                  <option value="aurora" data-i18n="Zorza">Zorza</option>
+                  <option value="ember" data-i18n="Żar">Żar</option>
+                  <option value="frost" data-i18n="Mróz">Mróz</option>
+                  <option value="bloom" data-i18n="Kwiat">Kwiat</option>
+                  <option value="midnight" data-i18n="Północ">Północ</option>
+                  <option value="toxic" data-i18n="Neon">Neon</option>
+                </select>
+              </label>
+              <label class="field compact-field">
+                <span data-i18n="Ramka awatara">Ramka awatara</span>
+                <select id="profileFrame">
+                  <option value="none" data-i18n="Brak">Brak</option>
+                  <option value="aurora" data-i18n="Zorza">Zorza</option>
+                  <option value="neon" data-i18n="Neon">Neon</option>
+                  <option value="frost" data-i18n="Mróz">Mróz</option>
+                  <option value="ember" data-i18n="Żar">Żar</option>
+                  <option value="gold" data-i18n="Złoto">Złoto</option>
+                  <option value="bloom" data-i18n="Kwiat">Kwiat</option>
+                  <option value="mono" data-i18n="Mono">Mono</option>
+                </select>
+              </label>
+              <label class="field compact-field">
+                <span data-i18n="Dekoracja awatara">Dekoracja awatara</span>
+                <select id="profileDecoration">
+                  <option value="none" data-i18n="Brak">Brak</option>
+                  <option value="sparkle" data-i18n="Iskry">Iskry</option>
+                  <option value="snow" data-i18n="Śnieg">Śnieg</option>
+                  <option value="hearts" data-i18n="Serca">Serca</option>
+                  <option value="flame" data-i18n="Ogień">Ogień</option>
+                  <option value="leaf" data-i18n="Liście">Liście</option>
+                  <option value="star" data-i18n="Gwiazda">Gwiazda</option>
+                  <option value="neon" data-i18n="Neon">Neon</option>
+                </select>
+              </label>
+              <label class="field compact-field">
+                <span data-i18n="Styl nazwy">Styl nazwy</span>
+                <select id="profileNameStyle">
+                  <option value="default" data-i18n="Domyślny">Domyślny</option>
+                  <option value="serif" data-i18n="Szeryfowy">Szeryfowy</option>
+                  <option value="mono" data-i18n="Monospace">Monospace</option>
+                  <option value="cursive" data-i18n="Odręczny">Odręczny</option>
+                  <option value="pixel" data-i18n="Pixel">Pixel</option>
+                  <option value="heavy" data-i18n="Pogrubiony">Pogrubiony</option>
+                </select>
+              </label>
+            </div>
+            <label class="field compact-field">
+              <span data-i18n="Ulubiona gra">Ulubiona gra</span>
+              <input type="text" id="profileFavoriteGame" maxlength="40" placeholder="Nazwa gry" data-i18n-placeholder="Nazwa gry">
+            </label>
+          </div>
+
+          <div class="setting-block">
             <span class="setting-label" data-i18n="Odznaki">Odznaki</span>
             <div class="badge-choice-row" id="badgeChoices">
               <button type="button" class="badge-choice" data-badge="piwo"><span>🍺</span> PIWO</button>
@@ -839,6 +941,46 @@
                 <option value="other" data-i18n="Inne">Inne</option>
               </select>
               <button type="button" class="btn-secondary small" id="addGameBtn" data-i18n="Dodaj grę">Dodaj grę</button>
+            </div>
+          </div>
+
+          <div class="setting-block">
+            <span class="setting-label"><span data-i18n="Lista życzeń">Lista życzeń</span> <small id="wishlistCount">0/12</small></span>
+            <div class="game-editor-list" id="wishlistEditorList"></div>
+            <div class="game-editor-add">
+              <input type="text" id="newWishlistTitle" maxlength="40" placeholder="Nazwa gry" data-i18n-placeholder="Nazwa gry">
+              <select id="newWishlistPlatform">
+                <option value="medal">Medal</option>
+                <option value="steam">Steam</option>
+                <option value="roblox">Roblox</option>
+                <option value="epic">Epic Games</option>
+                <option value="other" data-i18n="Inne">Inne</option>
+              </select>
+              <button type="button" class="btn-secondary small" id="addWishlistBtn" data-i18n="Dodaj do listy">Dodaj do listy</button>
+            </div>
+          </div>
+
+          <div class="setting-block">
+            <span class="setting-label"><span data-i18n="Połączone konta">Połączone konta</span> <small id="connectionsCount">0/5</small></span>
+            <div class="connection-editor-list" id="connectionEditorList"></div>
+            <div class="connection-editor-add">
+              <select id="newConnectionPlatform">
+                <option value="discord">Discord</option>
+                <option value="youtube">YouTube</option>
+                <option value="twitch">Twitch</option>
+                <option value="steam">Steam</option>
+                <option value="roblox">Roblox</option>
+                <option value="xbox">Xbox</option>
+                <option value="playstation">PlayStation</option>
+                <option value="spotify">Spotify</option>
+                <option value="github">GitHub</option>
+                <option value="tiktok">TikTok</option>
+                <option value="website" data-i18n="Strona">Strona</option>
+                <option value="other" data-i18n="Inne">Inne</option>
+              </select>
+              <input type="text" id="newConnectionLabel" maxlength="32" placeholder="Nazwa (opcjonalnie)" data-i18n-placeholder="Nazwa (opcjonalnie)">
+              <input type="url" id="newConnectionUrl" maxlength="200" placeholder="https://…">
+              <button type="button" class="btn-secondary small" id="addConnectionBtn" data-i18n="Dodaj konto">Dodaj konto</button>
             </div>
           </div>
 
@@ -1964,6 +2106,7 @@
       <div class="profile-popout-head">
         <div class="profile-popout-avatar-wrap">
           <span class="avatar profile-popout-avatar" id="profilePopoutAvatar">?</span>
+          <span class="profile-decoration" id="profilePopoutDecoration" aria-hidden="true" hidden></span>
           <span class="profile-presence online" id="profilePopoutPresence"></span>
         </div>
         <div class="profile-popout-id">
@@ -1975,17 +2118,60 @@
         </div>
       </div>
 
-      <p class="profile-popout-about" id="profilePopoutAbout"></p>
-      <p class="profile-popout-playing" id="profilePopoutPlaying" hidden></p>
+      <div class="profile-tabs profile-popout-tabs" role="tablist" id="profilePopoutTabs" aria-label="Sekcje profilu" data-i18n-aria-label="Sekcje profilu">
+        <button type="button" class="profile-tab active" role="tab" data-popout-tab="board" aria-selected="true" data-i18n="Tablica">Tablica</button>
+        <button type="button" class="profile-tab" role="tab" data-popout-tab="activity" aria-selected="false" data-i18n="Aktywność">Aktywność</button>
+        <button type="button" class="profile-tab" role="tab" data-popout-tab="wishlist" aria-selected="false" data-i18n="Lista życzeń">Lista życzeń</button>
+      </div>
 
-      <section class="profile-popout-collection">
-        <div class="profile-collection-head">
-          <h3 data-i18n="Kolekcja gier">Kolekcja gier</h3>
-          <span id="profilePopoutGameCount"></span>
-        </div>
-        <div class="profile-game-strip profile-popout-games" id="profilePopoutGames"></div>
-        <p class="profile-empty" id="profilePopoutGamesEmpty" hidden data-i18n="Brak gier w kolekcji.">Brak gier w kolekcji.</p>
-      </section>
+      <div class="profile-tab-panel" data-popout-panel="board">
+        <p class="profile-popout-about" id="profilePopoutAbout"></p>
+        <p class="profile-popout-playing" id="profilePopoutPlaying" hidden></p>
+        <section class="profile-widget profile-favorite" id="profilePopoutFavorite" hidden>
+          <div class="profile-widget-head">
+            <h3 data-i18n="Ulubiona gra">Ulubiona gra</h3>
+          </div>
+          <div class="profile-favorite-body">
+            <span class="profile-favorite-icon" id="profilePopoutFavoriteIcon" aria-hidden="true">🎮</span>
+            <strong id="profilePopoutFavoriteTitle"></strong>
+          </div>
+        </section>
+        <section class="profile-widget profile-connections" id="profilePopoutConnections" hidden>
+          <div class="profile-widget-head">
+            <h3 data-i18n="Połączone konta">Połączone konta</h3>
+            <span id="profilePopoutConnectionCount"></span>
+          </div>
+          <div class="profile-connections-list" id="profilePopoutConnectionList"></div>
+        </section>
+      </div>
+
+      <div class="profile-tab-panel" data-popout-panel="activity" hidden>
+        <section class="profile-popout-collection">
+          <div class="profile-collection-head">
+            <h3 data-i18n="Kolekcja gier">Kolekcja gier</h3>
+            <span id="profilePopoutGameCount"></span>
+          </div>
+          <div class="profile-game-strip profile-popout-games" id="profilePopoutGames"></div>
+          <p class="profile-empty" id="profilePopoutGamesEmpty" hidden data-i18n="Brak gier w kolekcji.">Brak gier w kolekcji.</p>
+        </section>
+        <section class="profile-widget profile-recent" id="profilePopoutRecent" hidden>
+          <div class="profile-widget-head">
+            <h3 data-i18n="Ostatnio grane">Ostatnio grane</h3>
+          </div>
+          <div class="profile-recent-list" id="profilePopoutRecentList"></div>
+        </section>
+      </div>
+
+      <div class="profile-tab-panel" data-popout-panel="wishlist" hidden>
+        <section class="profile-popout-collection profile-wishlist">
+          <div class="profile-collection-head">
+            <h3 data-i18n="Lista życzeń">Lista życzeń</h3>
+            <span id="profilePopoutWishlistCount"></span>
+          </div>
+          <div class="profile-game-strip profile-popout-games" id="profilePopoutWishlist"></div>
+          <p class="profile-empty" id="profilePopoutWishlistEmpty" hidden data-i18n="Lista życzeń jest pusta.">Lista życzeń jest pusta.</p>
+        </section>
+      </div>
 
       <div class="profile-popout-menu" id="profilePopoutMenu">
         <button type="button" class="profile-popout-item" data-popout-action="edit">

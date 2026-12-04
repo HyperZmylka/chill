@@ -134,6 +134,14 @@ let myAvatar = '';
 let myBanner = null;
 let myBadges = ['piwo'];
 let myGames = [];
+let myNameplate = 'none';
+let myDecoration = 'none';
+let myFrame = 'none';
+let myNameStyle = 'default';
+let myFavoriteGame = '';
+let myWishlist = [];
+let myConnections = [];
+let myRecentGames = [];
 let ws = null;
 let reconnectTimer = null;
 let servers = [];
@@ -189,6 +197,15 @@ let profileAvatar = '';
 let profileBanner = null;
 let profileBadges = ['piwo'];
 let profileGames = [];
+let profileNameplate = 'none';
+let profileDecoration = 'none';
+let profileFrame = 'none';
+let profileNameStyle = 'default';
+let profileFavoriteGame = '';
+let profileWishlist = [];
+let profileConnections = [];
+let profileTab = 'board';
+let profilePopoutTab = 'board';
 let bannerDraft = null;
 let regColor = '#3ee0a3';
 let serverColor = '#3ee0a3';
@@ -586,6 +603,53 @@ const I18N_EN = {
   'O mnie': 'About me',
   'Krótko o sobie…': 'A few words about yourself…',
   'Zapisz profil': 'Save profile',
+  'Personalizacja profilu': 'Profile customization',
+  'Tabliczka': 'Nameplate',
+  'Ramka awatara': 'Avatar frame',
+  'Dekoracja awatara': 'Avatar decoration',
+  'Styl nazwy': 'Name style',
+  'Ulubiona gra': 'Favorite game',
+  'Połączone konta': 'Connected accounts',
+  'Lista życzeń': 'Wishlist',
+  'Ostatnio grane': 'Recently played',
+  'Tablica': 'Board',
+  'Aktywność': 'Activity',
+  'Sekcje profilu': 'Profile sections',
+  'Domyślny': 'Default',
+  'Mono': 'Mono',
+  'Szeryfowy': 'Serif',
+  'Odręczny': 'Cursive',
+  'Pogrubiony': 'Heavy',
+  'Monospace': 'Monospace',
+  'Pixel': 'Pixel',
+  'Żar': 'Ember',
+  'Mróz': 'Frost',
+  'Kwiat': 'Bloom',
+  'Północ': 'Midnight',
+  'Złoto': 'Gold',
+  'Iskry': 'Sparkles',
+  'Śnieg': 'Snow',
+  'Serca': 'Hearts',
+  'Ogień': 'Flame',
+  'Liście': 'Leaves',
+  'Gwiazda': 'Star',
+  'Strona': 'Website',
+  'Brak połączonych kont.': 'No connected accounts.',
+  'Lista życzeń jest pusta.': 'Your wishlist is empty.',
+  'Dodaj do listy': 'Add to wishlist',
+  'Dodaj konto': 'Add account',
+  'Usuń z listy życzeń': 'Remove from wishlist',
+  'Usuń konto': 'Remove account',
+  'Nazwa (opcjonalnie)': 'Name (optional)',
+  'Lista życzeń może mieć maksymalnie 12 gier.': 'The wishlist can have at most 12 games.',
+  'Ta gra jest już na liście życzeń.': 'This game is already on your wishlist.',
+  'Podaj poprawny adres zaczynający się od https://': 'Enter a valid address starting with https://',
+  'Możesz dodać maksymalnie 5 kont.': 'You can add at most 5 accounts.',
+  'To konto jest już dodane.': 'This account is already added.',
+  'teraz': 'just now',
+  '{n} min temu': '{n} min ago',
+  '{n} godz. temu': '{n} h ago',
+  '{n} dni temu': '{n} days ago',
   'Bezpieczeństwo': 'Security',
   'Obecne hasło': 'Current password',
   'Nowe hasło': 'New password',
@@ -1975,6 +2039,14 @@ function enterApp(user) {
   myBanner = safeProfileBanner(user.banner);
   myBadges = safeBadges(user.badges);
   myGames = Array.isArray(user.games) ? user.games : [];
+  myNameplate = safeProfileStyle(user.nameplate, PROFILE_NAMEPLATE_IDS, 'none');
+  myDecoration = safeProfileStyle(user.decoration, PROFILE_DECORATION_IDS, 'none');
+  myFrame = safeProfileStyle(user.frame, PROFILE_FRAME_IDS, 'none');
+  myNameStyle = safeProfileStyle(user.nameStyle, PROFILE_NAME_STYLE_IDS, 'default');
+  myFavoriteGame = String(user.favoriteGame || '').trim().slice(0, 40);
+  myWishlist = normalizeWishlist(user.wishlist);
+  myConnections = safeProfileConnections(user.connections);
+  myRecentGames = safeRecentGames(user.recentGames);
   playing = null;
   playingIcon = '';
   playingPlatform = '';
@@ -4227,6 +4299,14 @@ function connect() {
       banner: myBanner,
       badges: myBadges,
       games: myGames,
+      nameplate: myNameplate,
+      decoration: myDecoration,
+      frame: myFrame,
+      nameStyle: myNameStyle,
+      favoriteGame: myFavoriteGame,
+      wishlist: myWishlist,
+      connections: myConnections,
+      recentGames: myRecentGames,
       about: myAbout,
       ...currentActivityState(),
     }));
@@ -4378,6 +4458,11 @@ function handleMessage(msg) {
     case 'users:list': {
       if (Array.isArray(msg.users)) {
         allUsers = msg.users;
+        const me = allUsers.find((user) => user.id === myId);
+        if (me) {
+          myRecentGames = safeRecentGames(me.recentGames);
+          if (!$('profilePopout').hidden) renderProfilePopout();
+        }
         renderDmList();
         renderMembers();
         if (current.kind === 'dm') renderHeader();
@@ -4558,6 +4643,14 @@ function connectServer(server) {
       banner: myBanner,
       badges: myBadges,
       games: myGames,
+      nameplate: myNameplate,
+      decoration: myDecoration,
+      frame: myFrame,
+      nameStyle: myNameStyle,
+      favoriteGame: myFavoriteGame,
+      wishlist: myWishlist,
+      connections: myConnections,
+      recentGames: myRecentGames,
       about: myAbout,
       ...currentActivityState(),
       ownerKey: server.owner ? server.ownerKey : undefined,
@@ -5334,6 +5427,14 @@ async function probeServer(parsed, identity = {}) {
         banner: myBanner,
         badges: myBadges,
         games: myGames,
+        nameplate: myNameplate,
+        decoration: myDecoration,
+        frame: myFrame,
+        nameStyle: myNameStyle,
+        favoriteGame: myFavoriteGame,
+        wishlist: myWishlist,
+        connections: myConnections,
+        recentGames: myRecentGames,
         about: myAbout,
       }));
     };
@@ -9015,6 +9116,34 @@ const BANNER_PRESETS = {
   neon: { label: 'Neon', colors: ['#150a2a', '#b8a1ff'] },
 };
 
+const PROFILE_NAMEPLATE_IDS = ['none', 'aurora', 'ember', 'frost', 'bloom', 'midnight', 'toxic'];
+const PROFILE_DECORATION_IDS = ['none', 'sparkle', 'snow', 'hearts', 'flame', 'leaf', 'star', 'neon'];
+const PROFILE_FRAME_IDS = ['none', 'aurora', 'neon', 'frost', 'ember', 'gold', 'bloom', 'mono'];
+const PROFILE_NAME_STYLE_IDS = ['default', 'serif', 'mono', 'cursive', 'pixel', 'heavy'];
+const PROFILE_DECORATIONS = {
+  sparkle: '✨',
+  snow: '❄️',
+  hearts: '💖',
+  flame: '🔥',
+  leaf: '🌿',
+  star: '⭐',
+  neon: '💠',
+};
+const PROFILE_CONNECTIONS = {
+  discord: { label: 'Discord', icon: '💬' },
+  youtube: { label: 'YouTube', icon: '▶️' },
+  twitch: { label: 'Twitch', icon: '🟣' },
+  steam: { label: 'Steam', icon: '🎮' },
+  roblox: { label: 'Roblox', icon: '🧱' },
+  xbox: { label: 'Xbox', icon: '🟢' },
+  playstation: { label: 'PlayStation', icon: '🔵' },
+  spotify: { label: 'Spotify', icon: '🎧' },
+  github: { label: 'GitHub', icon: '🐙' },
+  tiktok: { label: 'TikTok', icon: '🎵' },
+  website: { label: 'Strona', icon: '🌐' },
+  other: { label: 'Link', icon: '🔗' },
+};
+
 const PROFILE_IMAGE_RE = /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i;
 const GAME_ICON_RE = /^data:image\/png;base64,[a-z0-9+/=]+$/i;
 const GAME_ICON_MAX = 120_000;
@@ -9150,6 +9279,130 @@ function applyBanner(el, banner) {
 function safeBadges(list) {
   if (!Array.isArray(list)) return ['piwo'];
   return [...new Set(list.map((item) => String(item || '').toLowerCase()).filter((item) => PROFILE_BADGES[item]))].slice(0, 5);
+}
+
+function safeProfileStyle(value, allowed, fallback) {
+  const text = String(value || '').trim().toLowerCase();
+  return allowed.includes(text) ? text : fallback;
+}
+
+function safeProfileConnections(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const result = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const platform = String(item.platform || '').trim().toLowerCase();
+    const safePlatform = PROFILE_CONNECTIONS[platform] ? platform : 'other';
+    const url = String(item.url || '').trim();
+    if (!/^https:\/\/[^\s<>"']{4,200}$/i.test(url) || seen.has(url.toLowerCase())) continue;
+    seen.add(url.toLowerCase());
+    const rawLabel = String(item.label || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+    result.push({
+      platform: safePlatform,
+      label: rawLabel && rawLabel.toLowerCase() !== safePlatform ? rawLabel : PROFILE_CONNECTIONS[safePlatform].label,
+      url,
+    });
+    if (result.length >= 5) break;
+  }
+  return result;
+}
+
+function normalizeWishlist(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const result = [];
+  for (const item of list) {
+    const title = String(item?.title || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!title || seen.has(title.toLowerCase())) continue;
+    seen.add(title.toLowerCase());
+    result.push({
+      title,
+      platform: safeGamePlatform(item?.platform) || 'other',
+      color: safeColor(item?.color, '') || gameColorFor(title),
+    });
+    if (result.length >= 12) break;
+  }
+  return result;
+}
+
+function safeRecentGames(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((item) => ({
+    title: String(item?.title || '').replace(/\s+/g, ' ').trim().slice(0, 40),
+    platform: safeGamePlatform(item?.platform) || 'other',
+    color: safeColor(item?.color, '') || gameColorFor(String(item?.title || '')),
+    playedAt: Number(item?.playedAt) || 0,
+  })).filter((item) => item.title).slice(0, 8);
+}
+
+function applyProfileLook(nameEl, avatarEl, decorationEl, profile = {}) {
+  const nameplate = safeProfileStyle(profile.nameplate, PROFILE_NAMEPLATE_IDS, 'none');
+  const nameStyle = safeProfileStyle(profile.nameStyle, PROFILE_NAME_STYLE_IDS, 'default');
+  const frame = safeProfileStyle(profile.frame, PROFILE_FRAME_IDS, 'none');
+  const decoration = safeProfileStyle(profile.decoration, PROFILE_DECORATION_IDS, 'none');
+  if (nameEl) {
+    nameEl.dataset.nameplate = nameplate;
+    nameEl.dataset.nameStyle = nameStyle;
+  }
+  if (avatarEl) avatarEl.dataset.frame = frame;
+  if (decorationEl) {
+    const icon = PROFILE_DECORATIONS[decoration] || '';
+    decorationEl.textContent = icon;
+    decorationEl.dataset.decoration = decoration;
+    decorationEl.hidden = !icon;
+  }
+}
+
+function profileTimeAgo(timestamp) {
+  const value = Number(timestamp) || 0;
+  if (!value) return '';
+  const diff = Date.now() - value;
+  if (diff < 60_000) return t('teraz');
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 60) return t('{n} min temu', { n: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t('{n} godz. temu', { n: hours });
+  const days = Math.floor(hours / 24);
+  if (days < 30) return t('{n} dni temu', { n: days });
+  return new Date(value).toLocaleDateString(prefs.lang === 'en' ? 'en-GB' : 'pl-PL');
+}
+
+function profileConnectionsHtml(list) {
+  return safeProfileConnections(list).map((connection) => {
+    const meta = PROFILE_CONNECTIONS[connection.platform] || PROFILE_CONNECTIONS.other;
+    const custom = connection.label && connection.label !== meta.label && connection.label.toLowerCase() !== connection.platform;
+    const label = custom ? connection.label : t(meta.label);
+    return `<button type="button" class="profile-connection" data-connection-url="${esc(connection.url)}" title="${esc(connection.url)}">
+      <span class="profile-connection-icon" aria-hidden="true">${meta.icon}</span>
+      <span class="profile-connection-id"><strong>${esc(label)}</strong><small>${esc(t(meta.label))}</small></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"></path><path d="M10 14 21 3"></path><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"></path></svg>
+    </button>`;
+  }).join('');
+}
+
+function openProfileConnection(url) {
+  const value = String(url || '');
+  if (!/^https:\/\/[^\s<>"']{4,200}$/i.test(value)) return;
+  if (CHILL.app?.openExternal) CHILL.app.openExternal(value);
+  else window.open(value, '_blank', 'noopener');
+}
+
+function profileRecentHtml(list) {
+  return safeRecentGames(list).map((game) => {
+    const color = game.color || gameColorFor(game.title);
+    return `<div class="profile-recent-row">
+      <span class="profile-recent-icon" style="--game-color:${esc(color)}" aria-hidden="true">${esc(gameIconFor(game.title))}</span>
+      <span class="profile-recent-id"><strong>${esc(game.title)}</strong><small>${esc(platformLabel(game.platform))}${game.playedAt ? ` • ${esc(profileTimeAgo(game.playedAt))}` : ''}</small></span>
+    </div>`;
+  }).join('');
+}
+
+function profileWishlistHtml(list) {
+  return normalizeWishlist(list).map((game) => {
+    const color = game.color || gameColorFor(game.title);
+    return `<span class="profile-game-tile compact profile-wishlist-tile" title="${esc(game.title)}" style="--game-color:${esc(color)}"><span aria-hidden="true">${esc(gameIconFor(game.title))}</span></span>`;
+  }).join('');
 }
 
 function gameIconFor(title) {
@@ -9293,6 +9546,7 @@ function openLocalProfile(userId, fallback = {}) {
   profileTarget = { kind: 'local', user };
   profileSelectedGame = '';
   profileGamesExpanded = false;
+  profileTab = 'board';
   $('userProfileError').textContent = '';
   renderUserProfile();
   $('userProfileOverlay').hidden = false;
@@ -9315,6 +9569,7 @@ function openServerProfile(serverId, memberId, fallback = {}) {
   profileTarget = { kind: 'server', serverId, member };
   profileSelectedGame = '';
   profileGamesExpanded = false;
+  profileTab = 'board';
   $('userProfileError').textContent = '';
   renderUserProfile();
   $('userProfileOverlay').hidden = false;
@@ -9324,6 +9579,44 @@ function closeUserProfile() {
   $('userProfileOverlay').hidden = true;
   stopProfileTimer();
   profileTarget = null;
+}
+
+function syncProfileTabs() {
+  const root = $('userProfileOverlay');
+  if (!root) return;
+  root.querySelectorAll('[data-profile-tab]').forEach((button) => {
+    const active = button.dataset.profileTab === profileTab;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-selected', String(active));
+  });
+  root.querySelectorAll('[data-profile-panel]').forEach((panel) => {
+    panel.hidden = panel.dataset.profilePanel !== profileTab;
+  });
+}
+
+function setProfileTab(tab) {
+  if (!['board', 'activity', 'wishlist'].includes(tab)) return;
+  profileTab = tab;
+  syncProfileTabs();
+}
+
+function syncProfilePopoutTabs() {
+  const root = $('profilePopout');
+  if (!root) return;
+  root.querySelectorAll('[data-popout-tab]').forEach((button) => {
+    const active = button.dataset.popoutTab === profilePopoutTab;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-selected', String(active));
+  });
+  root.querySelectorAll('[data-popout-panel]').forEach((panel) => {
+    panel.hidden = panel.dataset.popoutPanel !== profilePopoutTab;
+  });
+}
+
+function setProfilePopoutTab(tab) {
+  if (!['board', 'activity', 'wishlist'].includes(tab)) return;
+  profilePopoutTab = tab;
+  syncProfilePopoutTabs();
 }
 
 function profileBadgesHtml(badges) {
@@ -9429,6 +9722,7 @@ function renderUserProfile() {
 
   applyBanner($('userProfileBanner'), source.banner || { kind: 'preset', preset: 'black' });
   applyAvatar($('userProfileAvatar'), name, color, source.avatar);
+  applyProfileLook($('userProfileName'), $('userProfileAvatar'), $('userProfileDecoration'), source);
   const presence = $('userProfilePresence');
   presence.className = `profile-presence ${online ? 'online' : 'offline'}`;
   presence.title = online ? t('Online') : t('Offline');
@@ -9455,6 +9749,31 @@ function renderUserProfile() {
     serverBox.hidden = true;
     serverBox.textContent = '';
   }
+
+  const favorite = String(source.favoriteGame || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const favoriteBox = $('userProfileFavorite');
+  favoriteBox.hidden = !favorite;
+  $('userProfileFavoriteTitle').textContent = favorite;
+  $('userProfileFavoriteIcon').textContent = favorite ? gameIconFor(favorite) : '🎮';
+
+  const connections = safeProfileConnections(source.connections);
+  const connectionBox = $('userProfileConnections');
+  connectionBox.hidden = connections.length === 0;
+  $('userProfileConnectionCount').textContent = connections.length ? `${connections.length}` : '';
+  $('userProfileConnectionList').innerHTML = profileConnectionsHtml(connections);
+
+  const recent = safeRecentGames(source.recentGames);
+  const recentBox = $('userProfileRecent');
+  recentBox.hidden = recent.length === 0;
+  $('userProfileRecentList').innerHTML = profileRecentHtml(recent);
+
+  const wishlist = normalizeWishlist(source.wishlist);
+  $('userProfileWishlistCount').textContent = wishlist.length ? `${wishlist.length}` : '';
+  $('userProfileWishlist').innerHTML = profileWishlistHtml(wishlist);
+  $('userProfileWishlist').hidden = wishlist.length === 0;
+  $('userProfileWishlistEmpty').hidden = wishlist.length > 0;
+
+  syncProfileTabs();
 
   $('userProfileGameCount').textContent = games.length ? `${games.length}` : '';
   const strip = $('userProfileGameStrip');
@@ -9605,6 +9924,14 @@ function bindUserProfile() {
   });
   $('addFriendBtn').addEventListener('click', addProfileFriend);
   $('dmFriendBtn').addEventListener('click', messageProfileFriend);
+  $('userProfileTabs').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-profile-tab]');
+    if (button) setProfileTab(button.dataset.profileTab);
+  });
+  $('userProfileConnectionList').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-connection-url]');
+    if (button) openProfileConnection(button.dataset.connectionUrl);
+  });
   $('userProfileGameStrip').addEventListener('click', (e) => {
     const more = e.target.closest('[data-game-more]');
     if (more) {
@@ -9723,6 +10050,12 @@ function renderProfilePopout() {
   const handle = myProfileHandle || currentUser.handle || currentUser.username || '';
   applyBanner($('profilePopoutBanner'), myBanner || DEFAULT_PROFILE_BANNER);
   applyAvatar($('profilePopoutAvatar'), myName, myColor, myAvatar);
+  applyProfileLook($('profilePopoutName'), $('profilePopoutAvatar'), $('profilePopoutDecoration'), {
+    nameplate: myNameplate,
+    decoration: myDecoration,
+    frame: myFrame,
+    nameStyle: myNameStyle,
+  });
   const presence = $('profilePopoutPresence');
   presence.className = `profile-presence ${status}`;
   presence.title = statusLabel(status);
@@ -9736,6 +10069,16 @@ function renderProfilePopout() {
   const aboutEl = $('profilePopoutAbout');
   aboutEl.textContent = about || t('Brak opisu profilu.');
   aboutEl.classList.toggle('empty', !about);
+
+  const favorite = String(myFavoriteGame || '').trim().slice(0, 40);
+  $('profilePopoutFavorite').hidden = !favorite;
+  $('profilePopoutFavoriteTitle').textContent = favorite;
+  $('profilePopoutFavoriteIcon').textContent = favorite ? gameIconFor(favorite) : '🎮';
+
+  const connections = safeProfileConnections(myConnections);
+  $('profilePopoutConnections').hidden = connections.length === 0;
+  $('profilePopoutConnectionCount').textContent = connections.length ? `${connections.length}` : '';
+  $('profilePopoutConnectionList').innerHTML = profileConnectionsHtml(connections);
 
   const playingEl = $('profilePopoutPlaying');
   if (playing) {
@@ -9754,6 +10097,17 @@ function renderProfilePopout() {
   empty.hidden = games.length > 0;
   strip.innerHTML = games.map((game) => renderGameTile(game, true)).join('');
 
+  const recent = safeRecentGames(myRecentGames);
+  $('profilePopoutRecent').hidden = recent.length === 0;
+  $('profilePopoutRecentList').innerHTML = profileRecentHtml(recent);
+
+  const wishlist = normalizeWishlist(myWishlist);
+  $('profilePopoutWishlistCount').textContent = wishlist.length ? `${wishlist.length}` : '';
+  $('profilePopoutWishlist').innerHTML = profileWishlistHtml(wishlist);
+  $('profilePopoutWishlist').hidden = wishlist.length === 0;
+  $('profilePopoutWishlistEmpty').hidden = wishlist.length > 0;
+
+  syncProfilePopoutTabs();
   syncProfilePopoutStatus();
   renderProfilePopoutBadges();
   renderProfilePopoutAccount();
@@ -9767,6 +10121,7 @@ function openProfilePopout() {
   profilePopoutTimer = null;
   closeAudioMenus();
   closeProfilePopoutSubmenus();
+  profilePopoutTab = 'board';
   popout.hidden = false;
   renderProfilePopout();
   positionProfilePopout();
@@ -9830,6 +10185,14 @@ async function toggleProfilePopoutBadge(id) {
       banner: myBanner,
       badges: myBadges,
       games: myGames,
+      nameplate: myNameplate,
+      decoration: myDecoration,
+      frame: myFrame,
+      nameStyle: myNameStyle,
+      favoriteGame: myFavoriteGame,
+      wishlist: myWishlist,
+      connections: myConnections,
+      recentGames: myRecentGames,
     });
     if (!result || !result.ok) {
       myBadges = previous;
@@ -9919,6 +10282,14 @@ function bindProfilePopout() {
     if (!event.target.closest('[data-game-title]')) return;
     closeProfilePopout(true);
     openSettings('profile');
+  });
+  $('profilePopoutTabs').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-popout-tab]');
+    if (button) setProfilePopoutTab(button.dataset.popoutTab);
+  });
+  $('profilePopoutConnectionList').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-connection-url]');
+    if (button) openProfileConnection(button.dataset.connectionUrl);
   });
 
   document.addEventListener('pointerdown', (event) => {
@@ -14610,6 +14981,26 @@ function bindSettings() {
     renderProfileEditorPreview();
   });
 
+  $('profileNameplate').addEventListener('change', () => {
+    profileNameplate = safeProfileStyle($('profileNameplate').value, PROFILE_NAMEPLATE_IDS, 'none');
+    renderProfileEditorPreview();
+  });
+  $('profileFrame').addEventListener('change', () => {
+    profileFrame = safeProfileStyle($('profileFrame').value, PROFILE_FRAME_IDS, 'none');
+    renderProfileEditorPreview();
+  });
+  $('profileDecoration').addEventListener('change', () => {
+    profileDecoration = safeProfileStyle($('profileDecoration').value, PROFILE_DECORATION_IDS, 'none');
+    renderProfileEditorPreview();
+  });
+  $('profileNameStyle').addEventListener('change', () => {
+    profileNameStyle = safeProfileStyle($('profileNameStyle').value, PROFILE_NAME_STYLE_IDS, 'default');
+    renderProfileEditorPreview();
+  });
+  $('profileFavoriteGame').addEventListener('input', () => {
+    profileFavoriteGame = String($('profileFavoriteGame').value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  });
+
   $('addGameBtn').addEventListener('click', addGameFromEditor);
   $('newGameTitle').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
@@ -14624,6 +15015,38 @@ function bindSettings() {
     if (!Number.isInteger(index) || index < 0 || index >= profileGames.length) return;
     profileGames.splice(index, 1);
     renderProfileEditorPreview();
+  });
+
+  $('addWishlistBtn').addEventListener('click', addWishlistFromEditor);
+  $('newWishlistTitle').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addWishlistFromEditor();
+    }
+  });
+  $('wishlistEditorList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove-wishlist]');
+    if (!btn) return;
+    const index = Number(btn.dataset.removeWishlist);
+    if (!Number.isInteger(index) || index < 0 || index >= profileWishlist.length) return;
+    profileWishlist.splice(index, 1);
+    renderWishlistEditor();
+  });
+
+  $('addConnectionBtn').addEventListener('click', addConnectionFromEditor);
+  $('newConnectionUrl').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addConnectionFromEditor();
+    }
+  });
+  $('connectionEditorList').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove-connection]');
+    if (!btn) return;
+    const index = Number(btn.dataset.removeConnection);
+    if (!Number.isInteger(index) || index < 0 || index >= profileConnections.length) return;
+    profileConnections.splice(index, 1);
+    renderConnectionEditor();
   });
 
   $('saveProfile').addEventListener('click', saveProfile);
@@ -14909,11 +15332,56 @@ function renderGameEditor() {
   }).join('');
 }
 
+function renderWishlistEditor() {
+  const list = $('wishlistEditorList');
+  if (!list) return;
+  $('wishlistCount').textContent = `${profileWishlist.length}/12`;
+  if (!profileWishlist.length) {
+    list.innerHTML = `<p class="profile-empty">${esc(t('Lista życzeń jest pusta.'))}</p>`;
+    return;
+  }
+  list.innerHTML = profileWishlist.map((game, index) => {
+    const color = safeColor(game.color, '') || gameColorFor(game.title);
+    return `<div class="game-editor-row" data-wishlist-index="${index}">
+      <span class="game-editor-icon" style="--game-color:${esc(color)}" aria-hidden="true">${esc(gameIconFor(game.title))}</span>
+      <span class="game-editor-title">${esc(game.title)}</span>
+      <small>${esc(platformLabel(game.platform))}</small>
+      <button type="button" class="icon-btn game-editor-remove" data-remove-wishlist="${index}" title="${esc(t('Usuń z listy życzeń'))}" aria-label="${esc(t('Usuń z listy życzeń'))}">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function renderConnectionEditor() {
+  const list = $('connectionEditorList');
+  if (!list) return;
+  $('connectionsCount').textContent = `${profileConnections.length}/5`;
+  if (!profileConnections.length) {
+    list.innerHTML = `<p class="profile-empty">${esc(t('Brak połączonych kont.'))}</p>`;
+    return;
+  }
+  list.innerHTML = profileConnections.map((connection, index) => {
+    const meta = PROFILE_CONNECTIONS[connection.platform] || PROFILE_CONNECTIONS.other;
+    const custom = connection.label && connection.label !== meta.label && connection.label.toLowerCase() !== connection.platform;
+    const label = custom ? connection.label : t(meta.label);
+    return `<div class="connection-editor-row" data-connection-index="${index}">
+      <span class="profile-connection-icon" aria-hidden="true">${meta.icon}</span>
+      <span class="connection-editor-id"><strong>${esc(label)}</strong><small>${esc(connection.url)}</small></span>
+      <button type="button" class="icon-btn game-editor-remove" data-remove-connection="${index}" title="${esc(t('Usuń konto'))}" aria-label="${esc(t('Usuń konto'))}">✕</button>
+    </div>`;
+  }).join('');
+}
+
 function renderProfileEditorPreview() {
   if (!$('settingsAvatar')) return;
   const draftName = String($('profileDisplayName')?.value || myName).trim() || myName;
   applyAvatar($('settingsAvatar'), draftName, profileColor || myColor, profileAvatar);
   applyBanner($('profileBannerPreview'), profileBanner || { kind: 'preset', preset: 'black' });
+  applyProfileLook($('settingsName'), $('settingsAvatar'), $('settingsDecoration'), {
+    nameplate: profileNameplate,
+    decoration: profileDecoration,
+    frame: profileFrame,
+    nameStyle: profileNameStyle,
+  });
   $('settingsName').textContent = draftName;
   $('settingsUsername').textContent = currentUser ? `@${currentUser.username}` : '';
   $('settingsHandle').textContent = `@${myProfileHandle || handleForProfile(currentUser || { username: myName })}`;
@@ -14942,14 +15410,28 @@ function fillProfileForm() {
   profileBanner = myBanner;
   profileBadges = safeBadges(myBadges);
   profileGames = (Array.isArray(myGames) ? myGames : []).map((game) => ({ ...game }));
+  profileNameplate = myNameplate;
+  profileDecoration = myDecoration;
+  profileFrame = myFrame;
+  profileNameStyle = myNameStyle;
+  profileFavoriteGame = myFavoriteGame;
+  profileWishlist = normalizeWishlist(myWishlist);
+  profileConnections = safeProfileConnections(myConnections);
   $('profileDisplayName').value = myName;
   $('profileAbout').value = myAbout || '';
   $('aboutCount').textContent = `${(myAbout || '').length}/160`;
+  $('profileNameplate').value = profileNameplate;
+  $('profileFrame').value = profileFrame;
+  $('profileDecoration').value = profileDecoration;
+  $('profileNameStyle').value = profileNameStyle;
+  $('profileFavoriteGame').value = profileFavoriteGame;
   markColorSelection($('profileColors'), profileColor);
   document.querySelectorAll('#statusChoices [data-status]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.status === prefs.status);
   });
   renderProfileEditorPreview();
+  renderWishlistEditor();
+  renderConnectionEditor();
 }
 
 function readProfileImage(file, kind) {
@@ -15021,6 +15503,56 @@ function addGameFromEditor() {
   renderProfileEditorPreview();
 }
 
+function addWishlistFromEditor() {
+  const input = $('newWishlistTitle');
+  const title = String(input.value || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!title) {
+    $('profileError').textContent = t('Wpisz nazwę gry.');
+    return;
+  }
+  if (profileWishlist.length >= 12) {
+    $('profileError').textContent = t('Lista życzeń może mieć maksymalnie 12 gier.');
+    return;
+  }
+  if (profileWishlist.some((game) => game.title.toLowerCase() === title.toLowerCase())) {
+    $('profileError').textContent = t('Ta gra jest już na liście życzeń.');
+    return;
+  }
+  profileWishlist.push({
+    title,
+    platform: $('newWishlistPlatform').value || 'other',
+    color: gameColorFor(title),
+  });
+  profileWishlist = normalizeWishlist(profileWishlist);
+  input.value = '';
+  $('profileError').textContent = '';
+  renderWishlistEditor();
+}
+
+function addConnectionFromEditor() {
+  const platform = $('newConnectionPlatform').value || 'other';
+  const label = String($('newConnectionLabel').value || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+  const url = String($('newConnectionUrl').value || '').trim();
+  if (!/^https:\/\/[^\s<>"']{4,200}$/i.test(url)) {
+    $('profileError').textContent = t('Podaj poprawny adres zaczynający się od https://');
+    return;
+  }
+  if (profileConnections.length >= 5) {
+    $('profileError').textContent = t('Możesz dodać maksymalnie 5 kont.');
+    return;
+  }
+  if (profileConnections.some((connection) => connection.url.toLowerCase() === url.toLowerCase())) {
+    $('profileError').textContent = t('To konto jest już dodane.');
+    return;
+  }
+  profileConnections.push({ platform, label, url });
+  profileConnections = safeProfileConnections(profileConnections);
+  $('newConnectionLabel').value = '';
+  $('newConnectionUrl').value = '';
+  $('profileError').textContent = '';
+  renderConnectionEditor();
+}
+
 async function loadAutostart() {
   try {
     const value = await CHILL.app.autostartGet();
@@ -15048,6 +15580,14 @@ function applyProfileUser(user) {
   myBanner = safeProfileBanner(currentUser.banner);
   myBadges = safeBadges(currentUser.badges);
   myGames = Array.isArray(currentUser.games) ? currentUser.games : [];
+  myNameplate = safeProfileStyle(currentUser.nameplate, PROFILE_NAMEPLATE_IDS, 'none');
+  myDecoration = safeProfileStyle(currentUser.decoration, PROFILE_DECORATION_IDS, 'none');
+  myFrame = safeProfileStyle(currentUser.frame, PROFILE_FRAME_IDS, 'none');
+  myNameStyle = safeProfileStyle(currentUser.nameStyle, PROFILE_NAME_STYLE_IDS, 'default');
+  myFavoriteGame = String(currentUser.favoriteGame || '').trim().slice(0, 40);
+  myWishlist = normalizeWishlist(currentUser.wishlist);
+  myConnections = safeProfileConnections(currentUser.connections);
+  myRecentGames = safeRecentGames(currentUser.recentGames);
   renderIdentity();
   if (!$('settingsOverlay').hidden) fillProfileForm();
 }
@@ -15063,6 +15603,14 @@ function broadcastProfilePatch() {
     banner: myBanner,
     badges: myBadges,
     games: myGames,
+    nameplate: myNameplate,
+    decoration: myDecoration,
+    frame: myFrame,
+    nameStyle: myNameStyle,
+    favoriteGame: myFavoriteGame,
+    wishlist: myWishlist,
+    connections: myConnections,
+    recentGames: myRecentGames,
   };
   if (wsReady()) ws.send(JSON.stringify({ type: 'profile', ...patch }));
   for (const state of serverStates.values()) {
@@ -15087,6 +15635,7 @@ async function saveProfile() {
     errorEl.textContent = t('Opis może mieć maksymalnie 160 znaków.');
     return;
   }
+  profileFavoriteGame = String($('profileFavoriteGame').value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
 
   $('saveProfile').disabled = true;
   try {
@@ -15098,6 +15647,13 @@ async function saveProfile() {
       banner: profileBanner,
       badges: profileBadges,
       games: profileGames,
+      nameplate: profileNameplate,
+      decoration: profileDecoration,
+      frame: profileFrame,
+      nameStyle: profileNameStyle,
+      favoriteGame: profileFavoriteGame,
+      wishlist: profileWishlist,
+      connections: profileConnections,
     });
     if (!result || !result.ok) {
       errorEl.textContent = result?.error ? translateError(result.error) : t('Nie udało się zapisać profilu.');

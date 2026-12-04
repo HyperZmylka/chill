@@ -228,6 +228,14 @@ fn auth_register(state: &AppState, ctx: &mut BridgeContext, payload: &Value) -> 
         banner: default_banner(),
         badges: vec!["piwo".to_string()],
         games: Vec::new(),
+        nameplate: "none".to_string(),
+        decoration: "none".to_string(),
+        frame: "none".to_string(),
+        name_style: "default".to_string(),
+        favorite_game: String::new(),
+        wishlist: Vec::new(),
+        connections: Vec::new(),
+        recent_games: Vec::new(),
         salt,
         hash,
         created_at: now_ms(),
@@ -362,6 +370,41 @@ fn auth_update_profile(state: &AppState, ctx: &mut BridgeContext, payload: &Valu
         games = sanitize_games(value);
     }
 
+    let mut nameplate = sanitize_profile_style(&account.nameplate, PROFILE_NAMEPLATES);
+    if let Some(value) = payload.get("nameplate").and_then(Value::as_str) {
+        nameplate = sanitize_profile_style(value, PROFILE_NAMEPLATES);
+    }
+    let mut decoration = sanitize_profile_style(&account.decoration, PROFILE_DECORATIONS);
+    if let Some(value) = payload.get("decoration").and_then(Value::as_str) {
+        decoration = sanitize_profile_style(value, PROFILE_DECORATIONS);
+    }
+    let mut frame = sanitize_profile_style(&account.frame, PROFILE_FRAMES);
+    if let Some(value) = payload.get("frame").and_then(Value::as_str) {
+        frame = sanitize_profile_style(value, PROFILE_FRAMES);
+    }
+    let mut name_style = sanitize_profile_style(&account.name_style, PROFILE_NAME_STYLES);
+    if let Some(value) = payload.get("nameStyle").and_then(Value::as_str) {
+        name_style = sanitize_profile_style(value, PROFILE_NAME_STYLES);
+    }
+    let mut favorite_game = sanitize_favorite_game(&account.favorite_game);
+    if let Some(value) = payload.get("favoriteGame").and_then(Value::as_str) {
+        favorite_game = sanitize_favorite_game(value);
+    }
+    let mut wishlist = account.wishlist.clone();
+    if let Some(value) = payload.get("wishlist") {
+        if !value.is_array() {
+            return BridgeReply::err("Nieprawidłowa lista życzeń.");
+        }
+        wishlist = sanitize_games(value);
+    }
+    let mut connections = account.connections.clone();
+    if let Some(value) = payload.get("connections") {
+        if !value.is_array() {
+            return BridgeReply::err("Nieprawidłowe połączone konta.");
+        }
+        connections = sanitize_connections(value);
+    }
+
     let handle = handle_for_account(&account.id, &account.username, &account.handle);
     {
         let mut store = state.accounts.write();
@@ -376,6 +419,13 @@ fn auth_update_profile(state: &AppState, ctx: &mut BridgeContext, payload: &Valu
         user.banner = banner.clone();
         user.badges = badges.clone();
         user.games = games.clone();
+        user.nameplate = nameplate.clone();
+        user.decoration = decoration.clone();
+        user.frame = frame.clone();
+        user.name_style = name_style.clone();
+        user.favorite_game = favorite_game.clone();
+        user.wishlist = wishlist.clone();
+        user.connections = connections.clone();
     }
     state.save_accounts();
 
@@ -401,6 +451,13 @@ fn auth_update_profile(state: &AppState, ctx: &mut BridgeContext, payload: &Valu
                 member.banner = banner.clone();
                 member.badges = badges.clone();
                 member.games = games.clone();
+                member.nameplate = nameplate.clone();
+                member.decoration = decoration.clone();
+                member.frame = frame.clone();
+                member.name_style = name_style.clone();
+                member.favorite_game = favorite_game.clone();
+                member.wishlist = wishlist.clone();
+                member.connections = connections.clone();
                 member.last_seen = now_ms();
                 touched = true;
             }
@@ -415,6 +472,7 @@ fn auth_update_profile(state: &AppState, ctx: &mut BridgeContext, payload: &Valu
             state.broadcast_server_members(&server);
         }
     }
+    state.broadcast_global("user:update", json!({ "users": state.users_payload() }));
 
     let updated = state.find_user(&account.id).unwrap_or(account);
     BridgeReply::ok(json!({ "ok": true, "user": updated.public_value() }))
@@ -696,6 +754,43 @@ fn ensure_official_membership(state: &AppState, user: &Account, ctx: &BridgeCont
                     member.color = color.clone();
                     changed = true;
                 }
+                let nameplate = sanitize_profile_style(&user.nameplate, PROFILE_NAMEPLATES);
+                if member.nameplate != nameplate {
+                    member.nameplate = nameplate;
+                    changed = true;
+                }
+                let decoration = sanitize_profile_style(&user.decoration, PROFILE_DECORATIONS);
+                if member.decoration != decoration {
+                    member.decoration = decoration;
+                    changed = true;
+                }
+                let frame = sanitize_profile_style(&user.frame, PROFILE_FRAMES);
+                if member.frame != frame {
+                    member.frame = frame;
+                    changed = true;
+                }
+                let name_style = sanitize_profile_style(&user.name_style, PROFILE_NAME_STYLES);
+                if member.name_style != name_style {
+                    member.name_style = name_style;
+                    changed = true;
+                }
+                let favorite_game = sanitize_favorite_game(&user.favorite_game);
+                if member.favorite_game != favorite_game {
+                    member.favorite_game = favorite_game;
+                    changed = true;
+                }
+                if member.wishlist != user.wishlist {
+                    member.wishlist = user.wishlist.clone();
+                    changed = true;
+                }
+                if member.connections != user.connections {
+                    member.connections = user.connections.clone();
+                    changed = true;
+                }
+                if member.recent_games != user.recent_games {
+                    member.recent_games = user.recent_games.clone();
+                    changed = true;
+                }
             } else {
                 server.members.push(ServerMember {
                     id: user.id.clone(),
@@ -710,6 +805,14 @@ fn ensure_official_membership(state: &AppState, user: &Account, ctx: &BridgeCont
                     banner: sanitize_banner(&user.banner),
                     badges: user.badges.clone(),
                     games: user.games.clone(),
+                    nameplate: sanitize_profile_style(&user.nameplate, PROFILE_NAMEPLATES),
+                    decoration: sanitize_profile_style(&user.decoration, PROFILE_DECORATIONS),
+                    frame: sanitize_profile_style(&user.frame, PROFILE_FRAMES),
+                    name_style: sanitize_profile_style(&user.name_style, PROFILE_NAME_STYLES),
+                    favorite_game: sanitize_favorite_game(&user.favorite_game),
+                    wishlist: user.wishlist.clone(),
+                    connections: user.connections.clone(),
+                    recent_games: user.recent_games.clone(),
                     about: user.about.clone(),
                     ..Default::default()
                 });
