@@ -3411,7 +3411,7 @@ fn handle_activity(state: &AppState, conn_id: u64, local: bool, msg: &Value) {
     let title = msg
         .get("playing")
         .and_then(Value::as_str)
-        .map(|value| take_chars(value.trim(), 40))
+        .map(sanitize_profile_title)
         .unwrap_or_default();
     let now = now_ms();
     let since = payload_u64(msg, "playingSince")
@@ -3446,6 +3446,7 @@ fn handle_activity(state: &AppState, conn_id: u64, local: bool, msg: &Value) {
         let platform = sanitize_game_platform(&payload_string(msg, "playingPlatform"));
         let mut store = state.accounts.write();
         if let Some(user) = store.users.iter_mut().find(|user| user.id == user_id) {
+            user.recent_games = sanitize_recent_games(&json!(user.recent_games));
             user.recent_games
                 .retain(|game| !game.title.eq_ignore_ascii_case(&title));
             user.recent_games.insert(

@@ -522,14 +522,52 @@ let cdp = null;
     check('szybkie reakcje to serce, check i ogień', actionBar.quick.join('') === '❤️✅🔥', JSON.stringify(actionBar.quick));
     check('pasek akcji jest ukryty bez najechania', actionBar.visibility === 'hidden', actionBar.visibility);
 
-    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: actionBar.rect.x, y: actionBar.rect.y, button: 'none' });
-    await sleep(220);
-    const hoveredBar = await evaluate(`(() => {
+    // Lista wiadomości przewija się płynnie; poczekaj, aż wiadomość stanie
+    // w miejscu, zanim wyślemy kursorem zdarzenie hover.
+    await cdp.send('Page.bringToFront');
+    await evaluate(`(() => {
+      const msg = Array.from(document.querySelectorAll('#messages .msg.own')).find((item) => item.dataset.id === ${JSON.stringify(actionBar.id)});
+      if (!msg) return false;
+      msg.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return true;
+    })()`);
+    await sleep(250);
+    const hoverPoint = await evaluate(`(() => {
+      const msg = Array.from(document.querySelectorAll('#messages .msg.own')).find((item) => item.dataset.id === ${JSON.stringify(actionBar.id)});
+      const bubble = msg?.querySelector('.bubble');
+      if (!bubble) return null;
+      const rect = bubble.getBoundingClientRect();
+      return {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2,
+        inView: rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth,
+      };
+    })()`);
+    check('wiadomość do akcji jest widoczna w oknie', hoverPoint?.inView === true, JSON.stringify(hoverPoint));
+
+    let hoveredBar = 'missing';
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: hoverPoint.x + (attempt % 2), y: hoverPoint.y, button: 'none' });
+      await sleep(120);
+      hoveredBar = await evaluate(`(() => {
+        const msg = Array.from(document.querySelectorAll('#messages .msg.own')).find((item) => item.dataset.id === ${JSON.stringify(actionBar.id)});
+        const bar = msg?.querySelector('.msg-actions');
+        return bar ? getComputedStyle(bar).visibility : 'missing';
+      })()`);
+      if (hoveredBar === 'visible') break;
+    }
+    const hoverDebug = await evaluate(`(() => {
       const msg = Array.from(document.querySelectorAll('#messages .msg.own')).find((item) => item.dataset.id === ${JSON.stringify(actionBar.id)});
       const bar = msg?.querySelector('.msg-actions');
-      return bar ? getComputedStyle(bar).visibility : 'missing';
+      const atPoint = document.elementFromPoint(${hoverPoint.x}, ${hoverPoint.y});
+      return {
+        msgHover: msg?.matches(':hover') || false,
+        barVisibility: bar ? getComputedStyle(bar).visibility : 'missing',
+        atPoint: atPoint ? atPoint.className || atPoint.tagName : null,
+        hovered: Array.from(document.querySelectorAll(':hover')).map((node) => node.id || node.className || node.tagName).slice(-6),
+      };
     })()`);
-    check('pasek akcji pokazuje się po najechaniu myszą', hoveredBar === 'visible', hoveredBar);
+    check('pasek akcji pokazuje się po najechaniu myszą', hoveredBar === 'visible', `${hoveredBar} ${JSON.stringify(hoverDebug)}`);
 
     await evaluate(`(() => {
       const msg = Array.from(document.querySelectorAll('#messages .msg.own')).find((item) => item.dataset.id === ${JSON.stringify(actionBar.id)});
@@ -904,7 +942,12 @@ let cdp = null;
       CHILL.app.openExternal = (url) => { external.push(String(url)); };
       const card = document.querySelector('.mini-app-card[data-app-id="tiktok"]');
       card.querySelector('.mini-app-open').click();
-      await new Promise((resolve) => setTimeout(resolve, 160));
+      // Śledzenie wymiarów jest planowane przez requestAnimationFrame; w
+      // zależności od obciążenia systemu może minąć więcej niż 160 ms.
+      const boundsDeadline = performance.now() + 3000;
+      while (boundsCalls.length === 0 && performance.now() < boundsDeadline) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
       const back = document.getElementById('backBtn');
       const openState = {
         header: document.getElementById('chatName')?.textContent,

@@ -54,8 +54,9 @@ static INVITE_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[A-Z0-9]{4,12}$").unw
 static EMAIL_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$").unwrap());
 static USERNAME_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[a-zA-Z0-9_.]{3,20}$").unwrap());
-static PROFILE_LINK_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r#"(?i)^https://[^\s<>"']{4,200}$"#).unwrap());
+static PROFILE_LINK_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r#"(?i)^https://[^\s<>"'\u{0000}-\u{001f}\u{007f}]{4,200}$"#).unwrap()
+});
 const GAME_PLATFORMS: &[&str] = &[
     "medal", "steam", "roblox", "epic", "gog", "xbox", "ea", "ubisoft", "battlenet", "riot",
     "minecraft", "itch", "other",
@@ -274,8 +275,13 @@ pub fn sanitize_profile_style(value: &str, allowed: &[&str]) -> String {
     }
 }
 
+pub fn sanitize_profile_title(value: &str) -> String {
+    let cleaned = CONTROL_RE.replace_all(value, " ");
+    take_chars(&SPACE_RE.replace_all(cleaned.trim(), " "), 40)
+}
+
 pub fn sanitize_favorite_game(value: &str) -> String {
-    take_chars(&SPACE_RE.replace_all(value.trim(), " "), 40)
+    sanitize_profile_title(value)
 }
 
 pub fn sanitize_connections(value: &Value) -> Vec<ProfileConnection> {
@@ -341,7 +347,7 @@ pub fn sanitize_recent_games(value: &Value) -> Vec<RecentGame> {
             continue;
         };
         let title = object.get("title").map(value_to_string).unwrap_or_default();
-        let title = take_chars(&SPACE_RE.replace_all(title.trim(), " "), 40);
+        let title = sanitize_profile_title(&title);
         if title.is_empty() {
             continue;
         }
@@ -383,7 +389,7 @@ pub fn sanitize_games(value: &Value) -> Vec<Game> {
     for item in items {
         let Some(object) = item.as_object() else { continue };
         let title = object.get("title").map(value_to_string).unwrap_or_default();
-        let title = take_chars(&SPACE_RE.replace_all(title.trim(), " "), 40);
+        let title = sanitize_profile_title(&title);
         if title.is_empty() {
             continue;
         }
@@ -1012,8 +1018,25 @@ mod tests {
     #[test]
     fn favorite_game_is_trimmed_and_limited() {
         assert_eq!(sanitize_favorite_game("  Wiedźmin   3  "), "Wiedźmin 3");
+        assert_eq!(sanitize_favorite_game("Wiedźmin\u{0007}3"), "Wiedźmin 3");
         let long = "a".repeat(80);
         assert_eq!(sanitize_favorite_game(&long).chars().count(), 40);
+    }
+
+    #[test]
+    fn game_titles_strip_control_characters() {
+        let games = sanitize_games(&json!([
+            { "title": "Gra\u{0001} 1", "platform": "steam" },
+            { "title": "Gra 1", "platform": "gog" }
+        ]));
+        assert_eq!(games.len(), 1);
+        assert_eq!(games[0].title, "Gra 1");
+
+        let recent = sanitize_recent_games(&json!([
+            { "title": "Hades\u{0007}", "platform": "steam", "playedAt": 1 }
+        ]));
+        assert_eq!(recent.len(), 1);
+        assert_eq!(recent[0].title, "Hades");
     }
 
     #[test]
@@ -1026,7 +1049,8 @@ mod tests {
             { "platform": "unknown", "label": "Strona", "url": "https://example.com/1" },
             { "platform": "twitch", "label": "", "url": "https://twitch.tv/one" },
             { "platform": "youtube", "label": "", "url": "https://youtube.com/@two" },
-            { "platform": "github", "label": "", "url": "https://github.com/three" }
+            { "platform": "github", "label": "", "url": "https://github.com/three" },
+            { "platform": "twitch", "label": "", "url": "https://twitch.tv/control\u{0001}char" }
         ]);
         let connections = sanitize_connections(&value);
         assert_eq!(connections.len(), PROFILE_CONNECTIONS_LIMIT);

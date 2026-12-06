@@ -3182,6 +3182,11 @@ body:has(#updateBanner:not([hidden])) .legal-card { bottom: 110px; }
   font-size: 18px;
 }
 .profile-popout-games .profile-game-tile img.profile-game-img { width: 26px; height: 26px; }
+.profile-wishlist .profile-popout-games {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  padding-bottom: 0;
+}
 
 .profile-popout-menu {
   display: grid;

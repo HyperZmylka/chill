@@ -1506,6 +1506,7 @@ function applyLanguage(lang, persist = false) {
   renderTyping();
   updateBadges();
   if (!$('userProfileOverlay').hidden) renderUserProfile();
+  if (!$('profilePopout').hidden) renderProfilePopout();
   if (!$('channelDeleteOverlay').hidden && deleteChannelId) updateChannelDeleteCopy();
   const updateText = $('updateText');
   if (updateText && currentUpdateInfo) {
@@ -2043,7 +2044,7 @@ function enterApp(user) {
   myDecoration = safeProfileStyle(user.decoration, PROFILE_DECORATION_IDS, 'none');
   myFrame = safeProfileStyle(user.frame, PROFILE_FRAME_IDS, 'none');
   myNameStyle = safeProfileStyle(user.nameStyle, PROFILE_NAME_STYLE_IDS, 'default');
-  myFavoriteGame = String(user.favoriteGame || '').trim().slice(0, 40);
+  myFavoriteGame = cleanProfileText(user.favoriteGame, 40);
   myWishlist = normalizeWishlist(user.wishlist);
   myConnections = safeProfileConnections(user.connections);
   myRecentGames = safeRecentGames(user.recentGames);
@@ -9286,6 +9287,14 @@ function safeProfileStyle(value, allowed, fallback) {
   return allowed.includes(text) ? text : fallback;
 }
 
+function cleanProfileText(value, limit) {
+  return String(value || '')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, limit);
+}
+
 function safeProfileConnections(list) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
@@ -9295,9 +9304,9 @@ function safeProfileConnections(list) {
     const platform = String(item.platform || '').trim().toLowerCase();
     const safePlatform = PROFILE_CONNECTIONS[platform] ? platform : 'other';
     const url = String(item.url || '').trim();
-    if (!/^https:\/\/[^\s<>"']{4,200}$/i.test(url) || seen.has(url.toLowerCase())) continue;
+    if (!/^https:\/\/[^\s<>"'\u0000-\u001f\u007f]{4,200}$/i.test(url) || seen.has(url.toLowerCase())) continue;
     seen.add(url.toLowerCase());
-    const rawLabel = String(item.label || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+    const rawLabel = cleanProfileText(item.label, 32);
     result.push({
       platform: safePlatform,
       label: rawLabel && rawLabel.toLowerCase() !== safePlatform ? rawLabel : PROFILE_CONNECTIONS[safePlatform].label,
@@ -9313,7 +9322,7 @@ function normalizeWishlist(list) {
   const seen = new Set();
   const result = [];
   for (const item of list) {
-    const title = String(item?.title || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    const title = cleanProfileText(item?.title, 40);
     if (!title || seen.has(title.toLowerCase())) continue;
     seen.add(title.toLowerCase());
     result.push({
@@ -9329,9 +9338,9 @@ function normalizeWishlist(list) {
 function safeRecentGames(list) {
   if (!Array.isArray(list)) return [];
   return list.map((item) => ({
-    title: String(item?.title || '').replace(/\s+/g, ' ').trim().slice(0, 40),
+    title: cleanProfileText(item?.title, 40),
     platform: safeGamePlatform(item?.platform) || 'other',
-    color: safeColor(item?.color, '') || gameColorFor(String(item?.title || '')),
+    color: safeColor(item?.color, '') || gameColorFor(cleanProfileText(item?.title, 40)),
     playedAt: Number(item?.playedAt) || 0,
   })).filter((item) => item.title).slice(0, 8);
 }
@@ -9373,9 +9382,10 @@ function profileConnectionsHtml(list) {
     const meta = PROFILE_CONNECTIONS[connection.platform] || PROFILE_CONNECTIONS.other;
     const custom = connection.label && connection.label !== meta.label && connection.label.toLowerCase() !== connection.platform;
     const label = custom ? connection.label : t(meta.label);
+    const sublabel = custom ? `<small>${esc(t(meta.label))}</small>` : '';
     return `<button type="button" class="profile-connection" data-connection-url="${esc(connection.url)}" title="${esc(connection.url)}">
       <span class="profile-connection-icon" aria-hidden="true">${meta.icon}</span>
-      <span class="profile-connection-id"><strong>${esc(label)}</strong><small>${esc(t(meta.label))}</small></span>
+      <span class="profile-connection-id"><strong>${esc(label)}</strong>${sublabel}</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"></path><path d="M10 14 21 3"></path><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"></path></svg>
     </button>`;
   }).join('');
@@ -9383,7 +9393,7 @@ function profileConnectionsHtml(list) {
 
 function openProfileConnection(url) {
   const value = String(url || '');
-  if (!/^https:\/\/[^\s<>"']{4,200}$/i.test(value)) return;
+  if (!/^https:\/\/[^\s<>"'\u0000-\u001f\u007f]{4,200}$/i.test(value)) return;
   if (CHILL.app?.openExternal) CHILL.app.openExternal(value);
   else window.open(value, '_blank', 'noopener');
 }
@@ -9629,9 +9639,9 @@ function profileBadgesHtml(badges) {
 function profileGameList(profile) {
   const games = (Array.isArray(profile.games) ? profile.games : [])
     .map((game) => ({
-      title: String(game?.title || '').trim(),
+      title: cleanProfileText(game?.title, 40),
       platform: GAME_PLATFORMS.has(String(game?.platform || '').toLowerCase()) ? String(game.platform).toLowerCase() : 'medal',
-      color: safeColor(game?.color, '') || gameColorFor(String(game?.title || '')),
+      color: safeColor(game?.color, '') || gameColorFor(cleanProfileText(game?.title, 40)),
     }))
     .filter((game) => game.title);
   const playing = String(profile.playing || '').trim();
@@ -9711,7 +9721,7 @@ function renderUserProfile() {
   const handle = source.handle || handleForProfile({ id: source.id, username: source.username || source.name });
   const online = Boolean(source.online);
   const color = safeColor(source.color, '#3ee0a3');
-  const about = String(source.about || '').trim();
+  const about = cleanProfileText(source.about, 160);
   const games = profileGameList(source);
   const shared = sharedServersFor(source.id);
   const mutual = mutualFriendsFor(shared, source.id);
@@ -9750,7 +9760,7 @@ function renderUserProfile() {
     serverBox.textContent = '';
   }
 
-  const favorite = String(source.favoriteGame || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const favorite = cleanProfileText(source.favoriteGame, 40);
   const favoriteBox = $('userProfileFavorite');
   favoriteBox.hidden = !favorite;
   $('userProfileFavoriteTitle').textContent = favorite;
@@ -9772,6 +9782,7 @@ function renderUserProfile() {
   $('userProfileWishlist').innerHTML = profileWishlistHtml(wishlist);
   $('userProfileWishlist').hidden = wishlist.length === 0;
   $('userProfileWishlistEmpty').hidden = wishlist.length > 0;
+  $('userProfileWishlistEmpty').textContent = wishlist.length === 0 ? t('Lista życzeń jest pusta.') : '';
 
   syncProfileTabs();
 
@@ -9779,6 +9790,7 @@ function renderUserProfile() {
   const strip = $('userProfileGameStrip');
   const empty = $('userProfileGamesEmpty');
   empty.hidden = games.length > 0;
+  empty.textContent = games.length === 0 ? t('Brak gier w kolekcji.') : '';
   strip.hidden = games.length === 0;
   if (games.length) {
     const visible = profileGamesExpanded ? games : games.slice(0, 6);
@@ -10070,7 +10082,7 @@ function renderProfilePopout() {
   aboutEl.textContent = about || t('Brak opisu profilu.');
   aboutEl.classList.toggle('empty', !about);
 
-  const favorite = String(myFavoriteGame || '').trim().slice(0, 40);
+  const favorite = cleanProfileText(myFavoriteGame, 40);
   $('profilePopoutFavorite').hidden = !favorite;
   $('profilePopoutFavoriteTitle').textContent = favorite;
   $('profilePopoutFavoriteIcon').textContent = favorite ? gameIconFor(favorite) : '🎮';
@@ -10095,6 +10107,7 @@ function renderProfilePopout() {
   const empty = $('profilePopoutGamesEmpty');
   strip.hidden = games.length === 0;
   empty.hidden = games.length > 0;
+  empty.textContent = games.length === 0 ? t('Brak gier w kolekcji.') : '';
   strip.innerHTML = games.map((game) => renderGameTile(game, true)).join('');
 
   const recent = safeRecentGames(myRecentGames);
@@ -10106,6 +10119,7 @@ function renderProfilePopout() {
   $('profilePopoutWishlist').innerHTML = profileWishlistHtml(wishlist);
   $('profilePopoutWishlist').hidden = wishlist.length === 0;
   $('profilePopoutWishlistEmpty').hidden = wishlist.length > 0;
+  $('profilePopoutWishlistEmpty').textContent = wishlist.length === 0 ? t('Lista życzeń jest pusta.') : '';
 
   syncProfilePopoutTabs();
   syncProfilePopoutStatus();
@@ -14998,7 +15012,7 @@ function bindSettings() {
     renderProfileEditorPreview();
   });
   $('profileFavoriteGame').addEventListener('input', () => {
-    profileFavoriteGame = String($('profileFavoriteGame').value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    profileFavoriteGame = cleanProfileText($('profileFavoriteGame').value, 40);
   });
 
   $('addGameBtn').addEventListener('click', addGameFromEditor);
@@ -15480,7 +15494,7 @@ function readProfileImage(file, kind) {
 
 function addGameFromEditor() {
   const input = $('newGameTitle');
-  const title = String(input.value || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const title = cleanProfileText(input.value, 40);
   if (!title) {
     $('profileError').textContent = t('Wpisz nazwę gry.');
     return;
@@ -15505,7 +15519,7 @@ function addGameFromEditor() {
 
 function addWishlistFromEditor() {
   const input = $('newWishlistTitle');
-  const title = String(input.value || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const title = cleanProfileText(input.value, 40);
   if (!title) {
     $('profileError').textContent = t('Wpisz nazwę gry.');
     return;
@@ -15531,9 +15545,9 @@ function addWishlistFromEditor() {
 
 function addConnectionFromEditor() {
   const platform = $('newConnectionPlatform').value || 'other';
-  const label = String($('newConnectionLabel').value || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+  const label = cleanProfileText($('newConnectionLabel').value, 32);
   const url = String($('newConnectionUrl').value || '').trim();
-  if (!/^https:\/\/[^\s<>"']{4,200}$/i.test(url)) {
+  if (!/^https:\/\/[^\s<>"'\u0000-\u001f\u007f]{4,200}$/i.test(url)) {
     $('profileError').textContent = t('Podaj poprawny adres zaczynający się od https://');
     return;
   }
@@ -15584,7 +15598,7 @@ function applyProfileUser(user) {
   myDecoration = safeProfileStyle(currentUser.decoration, PROFILE_DECORATION_IDS, 'none');
   myFrame = safeProfileStyle(currentUser.frame, PROFILE_FRAME_IDS, 'none');
   myNameStyle = safeProfileStyle(currentUser.nameStyle, PROFILE_NAME_STYLE_IDS, 'default');
-  myFavoriteGame = String(currentUser.favoriteGame || '').trim().slice(0, 40);
+  myFavoriteGame = cleanProfileText(currentUser.favoriteGame, 40);
   myWishlist = normalizeWishlist(currentUser.wishlist);
   myConnections = safeProfileConnections(currentUser.connections);
   myRecentGames = safeRecentGames(currentUser.recentGames);
@@ -15635,7 +15649,7 @@ async function saveProfile() {
     errorEl.textContent = t('Opis może mieć maksymalnie 160 znaków.');
     return;
   }
-  profileFavoriteGame = String($('profileFavoriteGame').value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  profileFavoriteGame = cleanProfileText($('profileFavoriteGame').value, 40);
 
   $('saveProfile').disabled = true;
   try {

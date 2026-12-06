@@ -78,6 +78,38 @@ test('klient sanityzuje nowe pola profilu', () => {
   assert.match(renderer, /recentGames: myRecentGames/);
 });
 
+test('domyslne konto nie powiela etykiety platformy', () => {
+  assert.match(renderer, /const sublabel = custom \?/);
+  assert.match(renderer, /<strong>\$\{esc\(label\)\}<\/strong>\$\{sublabel\}/);
+});
+
+test('lista zyczen w popoucie zawija sie zamiast przycinac', () => {
+  assert.match(css, /\.profile-wishlist \.profile-popout-games \{[^}]*flex-wrap: wrap/s);
+  assert.match(css, /\.profile-wishlist \.profile-popout-games \{[^}]*overflow-x: visible/s);
+});
+
+test('tytuly gier nie zawieraja znakow kontrolnych', () => {
+  assert.match(renderer, /function cleanProfileText/);
+  assert.match(renderer, /cleanProfileText\(item\?\.title, 40\)/);
+  assert.match(renderer, /cleanProfileText\(game\?\.title, 40\)/);
+  assert.match(model, /fn sanitize_profile_title/);
+  assert.match(model, /sanitize_profile_title\(&title\)/);
+  assert.match(ws, /map\(sanitize_profile_title\)/);
+});
+
+test('adresy kont odrzucaja znaki kontrolne', () => {
+  assert.ok(renderer.includes("[^\\s<>\"'\\u0000-\\u001f\\u007f]{4,200}"));
+  assert.ok(model.includes("[^\\s<>\"'\\u{0000}-\\u{001f}\\u{007f}]"));
+});
+
+test('puste komunikaty profilu sa ustawiane dynamicznie', () => {
+  assert.match(renderer, /\$\('profilePopoutWishlistEmpty'\)\.textContent = wishlist\.length === 0/);
+  assert.match(renderer, /\$\('userProfileWishlistEmpty'\)\.textContent = wishlist\.length === 0/);
+  assert.match(renderer, /if \(!\$\('profilePopout'\)\.hidden\) renderProfilePopout\(\);/);
+  assert.doesNotMatch(html, /data-i18n="Lista życzeń jest pusta\."/);
+  assert.doesNotMatch(html, /data-i18n="Brak gier w kolekcji\."/);
+});
+
 test('serwer zapisuje nowe pola i propaguje je do czlonkow', () => {
   for (const field of ['nameplate', 'decoration', 'frame', 'name_style', 'favorite_game', 'wishlist', 'connections', 'recent_games']) {
     assert.match(model, new RegExp(`pub ${field}:`));
