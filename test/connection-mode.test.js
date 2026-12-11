@@ -101,6 +101,21 @@ test('interfejs pokazuje przełącznik trybu i pierwszorazowe zaproszenie', () =
   assert.match(renderer, /void loadConnectionMode\(\);/);
 });
 
+test('ekran logowania pozwala wrócić do trybu lokalnego i poprawnie opisuje tryb online', () => {
+  assert.match(html, /id="authConnectionModeBtn"/);
+  assert.match(html, /id="authConnectionModeNote"/);
+  assert.match(html, /id="showcaseFoot"/);
+  assert.match(css, /\.auth-mode-link/);
+  assert.match(css, /\.auth-mode-note/);
+
+  assert.match(renderer, /let authConnectionMode = '';/);
+  assert.match(renderer, /async function refreshAuthConnectionMode\(\)/);
+  assert.match(renderer, /await refreshAuthConnectionMode\(\);/);
+  assert.match(renderer, /authConnectionMode === 'online'/);
+  assert.match(renderer, /\$\('authConnectionModeBtn'\)\?\.addEventListener\('click'/);
+  assert.match(renderer, /void switchConnectionMode\('local'\);/);
+});
+
 test('adres zaproszeń w trybie online wskazuje host bieżącej strony', () => {
   const address = renderer.slice(
     renderer.indexOf('function localChatAddress()'),

@@ -309,6 +309,7 @@ const DEFAULT_PREFS = {
 };
 let prefs = { ...DEFAULT_PREFS };
 let authMode = 'login';
+let authConnectionMode = '';
 
 // ---------- Tłumaczenia / i18n ----------
 const I18N_EN = {
@@ -747,7 +748,9 @@ const I18N_EN = {
   'Przełącz na tryb lokalny': 'Switch to local mode',
   'Połącz z Chill Online': 'Connect to Chill Online',
   'Zostań w trybie lokalnym': 'Stay in local mode',
-  'W przeglądarce i w aplikacji możesz teraz używać tego samego konta, serwerów i listy obecnych. Lokalne konta i serwery zostaną na tym komputerze.': 'You can now use the same account, servers and presence list in the browser and in the app. Local accounts and servers will stay on this computer.',
+  'W przeglądarce i w aplikacji możesz używać tego samego konta, serwerów i listy obecnych. Po przełączeniu zalogujesz się kontem Chill Online; lokalne konta i serwery zostaną na tym komputerze.': 'You can use the same account, servers and presence list in the browser and in the app. After switching, you will sign in with your Chill Online account; local accounts and servers will stay on this computer.',
+  'Jesteś w Chill Online — zaloguj się kontem online. Lokalne konto i historia są zapisane na tym komputerze.': 'You are in Chill Online — sign in with your online account. Your local account and history are saved on this computer.',
+  'Konto i serwery w Chill Online': 'Account and servers in Chill Online',
   'Przełączyć na Chill Online? Aplikacja uruchomi się ponownie i zalogujesz się kontem z przeglądarki. Lokalne konta i serwery zostaną na tym komputerze.': 'Switch to Chill Online? The app will restart and you will sign in with your browser account. Local accounts and servers will stay on this computer.',
   'Przełączyć na tryb lokalny? Aplikacja uruchomi się ponownie i wróci do serwerów hostowanych na tym komputerze.': 'Switch to local mode? The app will restart and return to servers hosted on this computer.',
   'Restartuję Chill…': 'Restarting Chill…',
@@ -1453,12 +1456,43 @@ function updateAuthCopy() {
     title.textContent = t('Witaj ponownie');
     subtitle.textContent = t('Zaloguj się nazwą użytkownika lub e-mailem.');
   }
+  const onlineMode = Boolean(CHILL.web) || authConnectionMode === 'online';
   const foot = $('authFoot');
   if (foot) {
-    foot.textContent = CHILL.web
+    foot.textContent = onlineMode
       ? t('Konto, serwery i historia rozmów są zapisane na serwerze Chill. Hasło jest chronione skrótem scrypt.')
       : t('Konto i historia rozmów są zapisane tylko na tym komputerze. Hasło jest szyfrowane lokalnie (scrypt).');
   }
+  const showcaseFoot = $('showcaseFoot');
+  if (showcaseFoot) {
+    showcaseFoot.textContent = onlineMode
+      ? t('Konto i serwery w Chill Online')
+      : t('Konta przechowywane lokalnie • bez chmury');
+  }
+  const modeBtn = $('authConnectionModeBtn');
+  if (modeBtn) modeBtn.hidden = !(CHILL.platform === 'tauri' && authConnectionMode === 'online');
+  const modeNote = $('authConnectionModeNote');
+  if (modeNote) {
+    const showNote = CHILL.platform === 'tauri' && authConnectionMode === 'online';
+    modeNote.hidden = !showNote;
+    modeNote.textContent = showNote
+      ? t('Jesteś w Chill Online — zaloguj się kontem online. Lokalne konto i historia są zapisane na tym komputerze.')
+      : '';
+  }
+}
+
+async function refreshAuthConnectionMode() {
+  if (CHILL.platform !== 'tauri' || typeof CHILL.app?.connectionMode !== 'function') {
+    authConnectionMode = '';
+    updateAuthCopy();
+    return;
+  }
+  try {
+    authConnectionMode = await CHILL.app.connectionMode();
+  } catch {
+    authConnectionMode = '';
+  }
+  updateAuthCopy();
 }
 
 function refreshPasswordToggles() {
@@ -1843,6 +1877,7 @@ function dismissBootSplash() {
 }
 
 async function boot() {
+  await refreshAuthConnectionMode();
   let user = null;
   try {
     const result = await CHILL.auth.session();
@@ -1864,6 +1899,9 @@ function bindAuth() {
   $('tabRegister').addEventListener('click', () => switchAuthTab('register'));
   $('goRegister').addEventListener('click', () => switchAuthTab('register'));
   $('goLogin').addEventListener('click', () => switchAuthTab('login'));
+  $('authConnectionModeBtn')?.addEventListener('click', () => {
+    void switchConnectionMode('local');
+  });
 
   $('loginForm').addEventListener('submit', handleLogin);
   $('registerForm').addEventListener('submit', handleRegister);
@@ -14877,6 +14915,7 @@ async function loadConnectionMode() {
   }
   try {
     const mode = await CHILL.app.connectionMode();
+    authConnectionMode = mode;
     const online = mode === 'online';
     block.hidden = false;
     divider.hidden = false;

@@ -523,6 +523,23 @@ body[data-theme="black"] .auth-showcase { background: linear-gradient(160deg, #0
 .link { border: 0; background: none; color: var(--accent); font-weight: 700; font-size: inherit; padding: 0; }
 .link:hover { text-decoration: underline; }
 .auth-foot { margin: 24px 0 0; padding-top: 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 11.5px; line-height: 1.6; text-align: center; }
+.auth-mode-note { margin: 14px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; text-align: center; }
+.auth-mode-link {
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.auth-mode-link:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }
+.auth-mode-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .color-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .color-dot {

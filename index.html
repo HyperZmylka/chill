@@ -54,7 +54,7 @@
       </ul>
     </div>
 
-    <footer class="showcase-foot" data-i18n="Konta przechowywane lokalnie • bez chmury">Konta przechowywane lokalnie • bez chmury</footer>
+    <footer class="showcase-foot" id="showcaseFoot" data-i18n="Konta przechowywane lokalnie • bez chmury">Konta przechowywane lokalnie • bez chmury</footer>
   </section>
 
   <section class="auth-panel">
@@ -152,6 +152,9 @@
       </form>
 
       <p class="auth-foot" id="authFoot" data-i18n="Konto i historia rozmów są zapisane tylko na tym komputerze. Hasło jest szyfrowane lokalnie (scrypt).">Konto i historia rozmów są zapisane tylko na tym komputerze. Hasło jest szyfrowane lokalnie (scrypt).</p>
+
+      <p class="auth-mode-note" id="authConnectionModeNote" hidden></p>
+      <button type="button" class="auth-mode-link" id="authConnectionModeBtn" hidden data-i18n="Przełącz na tryb lokalny">Przełącz na tryb lokalny</button>
     </div>
   </section>
 </div>
@@ -1435,7 +1438,7 @@
       <button type="button" class="icon-btn modal-close" id="closeConnectionMode" aria-label="Zamknij" data-i18n-aria-label="Zamknij">✕</button>
       <div class="server-modal-head">
         <h2 data-i18n="Chill Online">Chill Online</h2>
-        <p data-i18n="W przeglądarce i w aplikacji możesz teraz używać tego samego konta, serwerów i listy obecnych. Lokalne konta i serwery zostaną na tym komputerze.">W przeglądarce i w aplikacji możesz teraz używać tego samego konta, serwerów i listy obecnych. Lokalne konta i serwery zostaną na tym komputerze.</p>
+        <p data-i18n="W przeglądarce i w aplikacji możesz używać tego samego konta, serwerów i listy obecnych. Po przełączeniu zalogujesz się kontem Chill Online; lokalne konta i serwery zostaną na tym komputerze.">W przeglądarce i w aplikacji możesz używać tego samego konta, serwerów i listy obecnych. Po przełączeniu zalogujesz się kontem Chill Online; lokalne konta i serwery zostaną na tym komputerze.</p>
       </div>
       <div class="settings-actions">
         <button type="button" class="btn-primary" id="connectionModeOnlineBtn" data-i18n="Włącz Chill Online">Włącz Chill Online</button>
